@@ -33,6 +33,13 @@ enum AppSettings {
     static let correctionHintShownCount = AppSetting(key: "replyHint.correction.shownCount", defaultValue: 0)
     /// チャットか直す画面で一度でも記録を直したか（直し方を知っているので、もうヒントを出さない）。
     static let hasCorrectedEntry = AppSetting(key: "replyHint.correction.done", defaultValue: false)
+    /// 記録のリマインダー（設定の「記録のリマインダー」）がオンか。既定はオフ（利用者がオンにしたときだけ通知する）。
+    /// ここ（UserDefaults）に置いてよいのは、読むのが前面の画面（ホームと設定）からだけのため（`DailyReminder`）。
+    static let dailyReminderEnabled = AppSetting(key: "dailyReminder.enabled", defaultValue: false)
+    /// 記録のリマインダーを出す時刻（0 時からの分。`ReminderTime`）。既定は 21:00。
+    static let dailyReminderMinutes = AppSetting(key: "dailyReminder.minutes", defaultValue: 21 * 60)
+    /// 記録の返事の下に、記録のリマインダーの案内を出したか（1 回だけ出す。`ReplyHints`）。
+    static let reminderHintShown = AppSetting(key: "replyHint.reminder.shown", defaultValue: false)
 
     /// すべての設定のキー。重なりが無いことをテストで確かめる。
     ///
@@ -43,6 +50,7 @@ enum AppSettings {
         [
             hasCompletedOnboarding.key, iCloudSyncEnabled.key, appLockEnabled.key,
             correctionHintShownCount.key, hasCorrectedEntry.key,
+            dailyReminderEnabled.key, dailyReminderMinutes.key, reminderHintShown.key,
         ]
     }
 }

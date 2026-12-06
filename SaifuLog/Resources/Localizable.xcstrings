@@ -6853,6 +6853,144 @@
           }
         }
       }
+    },
+    "iPhone の設定で、このアプリの通知を許可すると使えるようになります。" : {
+      "comment" : "記録のリマインダーをオンにしようとしたら、通知が許可されていなかったときのアラートの本文",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow notifications for this app in iPhone Settings to use reminders."
+          }
+        }
+      }
+    },
+    "その日にまだ記録していないとき、決めた時刻に通知します" : {
+      "comment" : "設定の「記録のリマインダー」のトグルの VoiceOver の説明",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifies you at the set time on days you haven’t logged anything yet"
+          }
+        }
+      }
+    },
+    "その日にまだ記録していないときだけ、決めた時刻に 1 回お知らせします。アプリを 7 日開かないと、お知らせを止めます。" : {
+      "comment" : "設定の「通知」の節の注記",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You get one notification at the set time, only on days you haven’t logged anything yet. Reminders stop if you don’t open the app for 7 days."
+          }
+        }
+      }
+    },
+    "ヒント: 設定の「記録のリマインダー」をオンにすると、記録していない日の夜にお知らせします" : {
+      "comment" : "記録の返事の下のヒント（記録のリマインダーの案内）の VoiceOver の読み上げ",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tip: Turn on Logging Reminder in Settings to get a notification in the evening on days you haven’t logged anything"
+          }
+        }
+      }
+    },
+    "設定の「記録のリマインダー」をオンにすると、記録していない日の夜にお知らせします" : {
+      "comment" : "記録の返事の下に 1 回だけ出すヒント。記録のリマインダー（設定の行の名前と同じ）の案内",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on Logging Reminder in Settings to get a notification in the evening on days you haven’t logged anything"
+          }
+        }
+      }
+    },
+    "今日の記録はありますか？" : {
+      "comment" : "記録のリマインダーの通知の題。その日にまだ記録していないときに、決めた時刻に出す",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anything to log today?"
+          }
+        }
+      }
+    },
+    "使ったものを、ひとことで記録できます。" : {
+      "comment" : "記録のリマインダーの通知の本文",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log what you spent in a few words."
+          }
+        }
+      }
+    },
+    "時刻（リマインダー）" : {
+      "comment" : "設定の「記録のリマインダー」の下の行。通知を出す時刻を選ぶ",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時刻"
+          }
+        }
+      }
+    },
+    "記録のリマインダー" : {
+      "comment" : "設定の「通知」の節のトグル。その日にまだ記録していないときだけ、決めた時刻に通知する（既定はオフ）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging Reminder"
+          }
+        }
+      }
+    },
+    "設定を開く" : {
+      "comment" : "通知が許可されていないときのアラートのボタン。iPhone の設定の、このアプリの通知の画面を開く",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "通知" : {
+      "comment" : "設定の節の見出し",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        }
+      }
+    },
+    "通知が許可されていません" : {
+      "comment" : "記録のリマインダーをオンにしようとしたら、通知が許可されていなかったときのアラートの題",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications Aren’t Allowed"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

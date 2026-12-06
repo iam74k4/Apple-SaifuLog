@@ -35,7 +35,8 @@ AI features use Apple's on-device Foundation Models and work only on devices tha
 PERMISSIONS
 - Camera: requested only when the user chooses "Take Photo" for a receipt. Images are read on the device with Vision and are never saved or sent. Choosing a photo uses the system photo picker, so no photo library permission is requested.
 - Face ID: used only when the user turns on the app lock in Settings (off by default). The system performs the authentication; the app receives only the result.
-- Background remote notifications: used only so CloudKit can deliver changes from the user's other devices when Sync with iCloud is on. The app shows no notifications and never asks for notification permission.
+- Background remote notifications: used only so CloudKit can deliver changes from the user's other devices when Sync with iCloud is on. These are silent; the app sends no push notifications.
+- Notifications: requested only when the user turns on Logging Reminder in Settings (off by default). The app then schedules local notifications on the device: one at the time the user set, only on days nothing has been logged yet. The text is fixed and contains no amounts or items. No server is involved.
 
 DATA
 Records are stored on the device. Sync with iCloud is optional and off by default; when turned on, records are stored in the user's own iCloud private database, which the developer cannot read. The app sends no data to the developer and contains no analytics, advertising, or tracking.
@@ -63,7 +64,8 @@ AI の機能は Apple の端末内の Foundation Models を使い、Apple Intell
 許可
 - カメラ: レシートで「撮る」を選んだときだけ求めます。画像は端末の中の Vision で読み、保存も送信もしません。写真から選ぶときは iOS の写真の選択の画面を使うので、写真のライブラリの許可は求めません。
 - Face ID: 設定でアプリのロックをオンにしたときだけ使います（既定はオフ）。認証は iOS が行い、アプリは結果だけを受け取ります。
-- バックグラウンドのリモート通知: iCloud で同期をオンにしたときだけ、ほかの端末の変更を CloudKit が届けるのに使います。アプリは通知を出さず、通知の許可も求めません。
+- バックグラウンドのリモート通知: iCloud で同期をオンにしたときだけ、ほかの端末の変更を CloudKit が届けるのに使います。音も表示も無い通知で、アプリがプッシュ通知を送ることはありません。
+- 通知: 設定の「記録のリマインダー」をオンにしたときだけ求めます（既定はオフ）。オンの間、その日にまだ記録していないときだけ、決めた時刻に 1 回、端末の中で予約した通知（ローカル通知）を出します。文は決まった文で、金額や品目は入れません。サーバーは使いません。
 
 データ
 記録は端末に保存します。iCloud で同期は任意で、既定はオフです。オンにすると、利用者自身の iCloud の非公開データベースに保存し、開発者は読めません。アプリは開発者にデータを送らず、解析・広告・トラッキングは入っていません。

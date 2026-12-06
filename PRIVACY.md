@@ -158,6 +158,13 @@ Siri とショートカットの仕組み（Apple）を通って本アプリに�
 iPhone のロック中は金額を隠します。アプリのロックをオンにしている間は、このファイルに金額を保存せず、ウィジェットにも金額を出しません。
 このファイルを外部に送信することはありません。ウィジェットを置かなくても、ファイルは作られます（中身は上の数字だけです）。
 
+### 記録のリマインダー（任意）
+
+設定の「記録のリマインダー」は、既定ではオフです。オンにすると、その日にまだ記録していないときだけ、決めた時刻に 1 回、
+通知を出します。通知はお使いの iPhone の中で予約するもの（ローカル通知）で、開発者のサーバーから送るものではなく、通知のために
+情報を外部に送信することもありません。通知の文は決まった文で、金額や品目などの記録の中身は入れません。オンかオフかと時刻だけを、
+下の「保存される設定」に保存します。オンにするときに、iOS が通知の許可を尋ねます。
+
 ### CSV 書き出し
 
 設定の画面で利用者が「CSV ファイルを書き出す」を押したときだけ、選んだ期間（今月・先月・今年・すべて）の
@@ -212,7 +219,8 @@ iOS の共有の画面に渡され、**利用者が選んだ共有先（アプ�
 
 ### 保存される設定
 
-初回の案内を終えたかどうか、iCloud で同期するかどうか、アプリのロックをオンにしているかどうかといったアプリの設定は、
+初回の案内を終えたかどうか、iCloud で同期するかどうか、アプリのロックをオンにしているかどうか、記録のリマインダーをオンにしているか
+どうかとその時刻といったアプリの設定は、
 iOS の標準的な仕組み（UserDefaults）を用いて、お使いの iPhone の中の本アプリ専用の領域にのみ保存します。ただし、iCloud で同期するか
 どうかとアプリのロックをオンにしているかどうかの 2 つは、本アプリが iPhone のロック中に裏で動くとき（iCloud の変更の知らせを受けたときなど）にも
 正しく読めるよう、同じ領域の小さな設定のファイルに、iPhone を起動して最初にロックを解いた後から読める保護で保存します。
@@ -416,6 +424,14 @@ while the device is locked, as described in Your Records above). Lock Screen wid
 While app lock is on, the app saves no amounts in this file and widgets show no amounts. This file is never sent off your device. The
 file is created even if you don't add a widget (it contains only the figures above).
 
+### Logging Reminder (Optional)
+
+Logging Reminder in Settings is off by default. When it is on, the app shows one notification at the time you set, only on days you
+haven't logged anything yet. These are local notifications scheduled on your own iPhone; they are not sent from a developer server,
+and nothing is transmitted off your device for them. The notification text is fixed and contains no amounts, items, or other contents
+of your records. Only whether the reminder is on and its time are stored, as described in Settings We Store below. iOS asks for
+permission to send notifications when you turn it on.
+
 ### CSV Export
 
 Only when you tap Export CSV File in Settings, the records in the period you choose (this
@@ -478,8 +494,8 @@ fingerprint data or your passcode.** Only whether app lock is on is stored, as d
 
 ### Settings We Store
 
-App settings, such as whether you have finished the first-launch introduction, whether to sync with iCloud, and whether app lock
-is on, are stored only on your own iPhone, in an area reserved for this app, using the
+App settings, such as whether you have finished the first-launch introduction, whether to sync with iCloud, whether app lock
+is on, and whether the logging reminder is on and its time, are stored only on your own iPhone, in an area reserved for this app, using the
 standard iOS mechanism (UserDefaults). The two settings for iCloud sync and app lock are instead kept in a small settings file in the same
 area, using protection that makes it readable after you first unlock your iPhone following a restart, so they are read correctly even when
 the app runs in the background while your iPhone is locked (for example, when notified of iCloud changes). They are never transmitted

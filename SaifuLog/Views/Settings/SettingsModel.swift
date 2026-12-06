@@ -233,6 +233,13 @@ final class SettingsModel {
         totalBudget = (try? budgetStore.plan())?.total
     }
 
+    // MARK: - 記録のリマインダー
+
+    /// 利用者が自分で入れた、いちばん新しい記録の日時（リマインダーをオンにした・時刻を変えたときに、今日の分を出すかを決める）。
+    func lastTypedAt() -> Date? {
+        entryStore.lastTypedAt()
+    }
+
     // MARK: - 書き出し
 
     /// 選んだ期間の記録を CSV ファイルにし、共有のシートに渡す（`sharedFile`）。書き終えるのを待つ Task を返す（テストで使う）。
