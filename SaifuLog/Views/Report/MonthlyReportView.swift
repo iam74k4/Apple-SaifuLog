@@ -46,8 +46,10 @@ struct MonthlyReportView: View {
             screenshotScrollPosition.scrollTo(edge: .bottom)
         }
         #endif
-        // 上へ流れた金額が、題と戻るボタンの後ろで透けて重ならないよう、上ははっきりした効果にする（文の多いシートと同じ）。
-        .scrollEdgeEffectStyle(.hard, for: .top)
+        // 上へ流れた金額が題と戻るボタンの後ろで、下へ流れた記録の行が下に浮く月送りのバーの後ろで透けて重ならないよう、
+        // 上も下もはっきりした効果にする（ホームの入力欄と同じ。下が柔らかい効果のままだと、カレンダーの日の記録が
+        // 月送りの文字と重なって読めなかった）。
+        .scrollEdgeEffectStyle(.hard, for: [.top, .bottom])
         .background(Theme.background)
         .navigationTitle("月のまとめ")
         .navigationBarTitleDisplayMode(.inline)
