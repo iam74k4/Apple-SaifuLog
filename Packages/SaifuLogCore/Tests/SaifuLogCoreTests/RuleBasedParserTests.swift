@@ -290,6 +290,18 @@ struct RuleBasedParserTests {
         #expect(entries.map(\.memo) == ["ランチとコーヒー"])
     }
 
+    @Test(
+        "金額を除いた跡は語の区切りにし、ひらがなが続くときは詰める",
+        arguments: [
+            ("コーヒー400円ケーキ", "コーヒー ケーキ"),
+            ("ランチ850円現金", "ランチ 現金"),
+            ("ランチ850円で", "ランチ"),
+        ]
+    )
+    func separatesWordsAroundAmount(text: String, memo: String) {
+        #expect(parse(text).map(\.memo) == [memo])
+    }
+
     @Test("文の後ろに置いた割り勘は、同じ文の件すべてにかかる", arguments: [
         "焼肉12000と飲み物3000 3人で割り勘",
         "焼肉12000、飲み物3000、3人で割り勘",

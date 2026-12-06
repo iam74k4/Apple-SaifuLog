@@ -534,7 +534,17 @@ struct EntryScan {
     /// 区間の文字から、使い終えた部分と `excluding` を除き、空白と端の記号を整えた文字列。
     func text(in range: Range<Int>, excluding: [Range<Int>] = []) -> String {
         var raw = ""
-        for i in range where (!consumed[i] || unreadDate[i]) && !excluding.contains(where: { $0.contains(i) }) {
+        var skipped = false
+        for i in range {
+            guard (!consumed[i] || unreadDate[i]) && !excluding.contains(where: { $0.contains(i) }) else {
+                skipped = true
+                continue
+            }
+            // 金額などを除いた跡は語の区切りにする。詰めると、前後の語が 1 語になる（「ランチ850円カード払い」が
+            // 「ランチカード払い」になり、払い方の言葉を品目から除けなかった）。ひらがなが続くとき（「ランチ850とコーヒー」の
+            // 「と」）は、前の語につながる助詞なので詰める。
+            if skipped, !raw.isEmpty, !Self.isHiragana(chars[i]) { raw.append(" ") }
+            skipped = false
             raw.append(chars[i])
         }
         // 金額を除いた跡に残る空の括弧（「ランチ 1000円 (税込1100円)」の「()」）は落とす。

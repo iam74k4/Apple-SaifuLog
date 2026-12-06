@@ -151,6 +151,10 @@ struct PaymentLinkerTests {
             ("ランチ 850 現金", "ランチ", nil),
             ("ランチ 850 PayPayで", "ランチ", nil),
             ("Suicaでコンビニ 500", "コンビニ", nil),
+            // 金額に続けて払い方を書いた文。金額を除いた跡で品目と払い方の言葉が 1 語につながらないこと。
+            ("ランチ850円カード払い", "ランチ", "rakuten"),
+            ("ランチ850円現金", "ランチ", nil),
+            ("ランチ850エポスで", "ランチ", "epos"),
         ] as [(String, String, String?)]
     )
     func links(text: String, memo: String, cardID: String?) throws {
