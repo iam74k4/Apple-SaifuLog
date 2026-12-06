@@ -155,6 +155,11 @@ struct PaymentLinkerTests {
             ("ランチ850円カード払い", "ランチ", "rakuten"),
             ("ランチ850円現金", "ランチ", nil),
             ("ランチ850エポスで", "ランチ", "epos"),
+            // ブランドの名前だけで書いた払い方は、いつものカード。
+            ("ランチ 850 VISAで", "ランチ", "rakuten"),
+            ("ランチ 850 visa払い", "ランチ", "rakuten"),
+            ("JCBでランチ 850", "ランチ", "rakuten"),
+            ("ランチ 850 アメックスで払った", "ランチ", "rakuten"),
         ] as [(String, String, String?)]
     )
     func links(text: String, memo: String, cardID: String?) throws {
@@ -172,6 +177,9 @@ struct PaymentLinkerTests {
             ("誕生日 カード 300", "誕生日 カード"),
             ("Suica チャージ 3000", "Suica チャージ"),
             ("カードケース 1500", "カードケース"),
+            // 後ろに払い方の語が続かないブランドの名前は、品物や店の名前とみなす。
+            ("JCBホール 3000", "JCBホール"),
+            ("VISA 審査 5000", "VISA 審査"),
             ("ランチ 850", "ランチ"),
         ]
     )
