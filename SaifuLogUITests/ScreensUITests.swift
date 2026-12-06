@@ -197,6 +197,25 @@ final class ScreensUITests: XCTestCase {
         XCTAssertTrue(row.waitForText(containing: "¥850"), row.label)
     }
 
+    /// ⑧ の「記録のリマインダー」をオンにすると時刻の行が出て、オフにすると消える（UI テストでは端末の通知に触れない）。
+    @MainActor
+    func testSettingsReminderToggleShowsTimeRow() {
+        let app = launchApp()
+
+        app.openSettings()
+
+        let toggle = app.switches[AccessibilityID.Settings.reminder]
+        XCTAssertTrue(app.scrollToHittable(toggle))
+        let time = app.element(AccessibilityID.Settings.reminderTime)
+        XCTAssertFalse(time.exists, "オフなのに時刻の行が出ています")
+
+        toggle.switches.firstMatch.tap()
+        XCTAssertTrue(time.waitForExistence(timeout: UITestTimeout.ui), "オンにしても時刻の行が出ません。いまの画面:\n\(app.debugDescription)")
+
+        toggle.switches.firstMatch.tap()
+        XCTAssertTrue(time.waitForNonExistence(timeout: UITestTimeout.ui), "オフにしても時刻の行が消えません")
+    }
+
     /// 記録の CSV 書き出し: 期間を選ぶと書き出して共有の画面を出す（知らせは出ない）。共有の画面は閉じてみるが、閉じられたかは
     /// 確かめない（システムの別の画面で、CI では閉じられないことが続いたため）。
     @MainActor

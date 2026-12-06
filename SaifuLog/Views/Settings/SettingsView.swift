@@ -4,7 +4,8 @@ import UniformTypeIdentifiers
 
 /// ⑧ 設定。必要なときだけ開く画面。ホームの帯の右上の歯車から横に進む。
 ///
-/// 3 つの節に分ける: 家計（月の予算（② のシートを開く）・カテゴリ（覚えたカテゴリはその中）・カード・くり返しの記録）、
+/// 4 つの節に分ける: 家計（月の予算（② のシートを開く）・カテゴリ（覚えたカテゴリはその中）・カード・くり返しの記録）、
+/// 通知（記録のリマインダーと、オンの間だけその時刻。既定はオフ）、
 /// データ（iCloud で同期（既定はオフ）・アプリのロック・CSV の書き出しと読み込み）、このアプリについて（ヘルプ・
 /// プライバシーポリシー・版）。前は行ごとに節を分け、行の名前をくり返す見出しと 2〜3 行の説明を付けていたが、画面が長く
 /// なり、探す行が埋もれたので、まとめて説明を外した（説明は、知らないと困ること（iCloud のサインアウト・パスコード）だけ残す）。
@@ -21,6 +22,8 @@ struct SettingsView: View {
     @Environment(\.calendar) private var calendar
     /// アプリのロック（アプリで 1 つ。`SaifuLogApp` が渡す）。無ければ（プレビュー）ロックの節を出さない。
     @Environment(AppLock.self) private var appLock: AppLock?
+    /// 記録のリマインダー（アプリで 1 つ。`SaifuLogApp` が渡す）。無ければ（プレビュー・撮影用のデモ）その節を出さない。
+    @Environment(DailyReminder.self) private var reminder: DailyReminder?
 
     var body: some View {
         List {
@@ -31,6 +34,19 @@ struct SettingsView: View {
                 recurringRow
             } header: {
                 sectionHeader("家計")
+            }
+            if let reminder {
+                Section {
+                    reminderRow(reminder)
+                    if reminder.isEnabled {
+                        reminderTimeRow(reminder)
+                    }
+                } header: {
+                    sectionHeader("通知")
+                } footer: {
+                    // いつ出て、いつ出ないかは、画面を見ただけでは分からないので書いておく。
+                    sectionFooter("その日にまだ記録していないときだけ、決めた時刻に 1 回お知らせします。アプリを 7 日開かないと、お知らせを止めます。")
+                }
             }
             Section {
                 if model.showsICloudSync {
@@ -146,6 +162,7 @@ struct SettingsView: View {
         .task { await model.refreshICloudAccountStatus() }
         // Face ID の登録やパスコードは設定の App で変わるので、開くたびに読み直す（描き直すたびには調べない）。
         .onAppear { appLock?.refreshMethod() }
+        .onAppear { reminder?.load() }
         // iCloud で届いたほかの端末の変更（予算を変えた・カテゴリを作った・覚えたなど）で、月の予算と、この画面から進む一覧
         // （カテゴリ・覚えたカテゴリ・くり返しの記録）を読み直す。進んだ先の画面では読み直さない（設定の画面は進んだ先の下に
         // 残っていて、ここでも受け取るので、二度読むことになるため）。
@@ -292,6 +309,77 @@ struct SettingsView: View {
         .accessibilityHint("毎月同じ記録の一覧を開きます")
         .accessibilityIdentifier(AccessibilityID.Settings.recurring)
         .listRowBackground(Theme.surface)
+    }
+
+    // MARK: - 記録のリマインダー
+
+    /// 「記録のリマインダー」。オンにするときに通知の許可を確かめ、許されなければオフのまま案内する。
+    private func reminderRow(_ reminder: DailyReminder) -> some View {
+        Toggle(isOn: Binding(
+            get: { reminder.isEnabled },
+            set: { enabled in
+                let lastTypedAt = model.lastTypedAt()
+                Task { await reminder.setEnabled(enabled, lastRecordedAt: lastTypedAt, calendar: calendar) }
+            }
+        )) {
+            Label {
+                Text("記録のリマインダー")
+                    .foregroundStyle(Theme.ink)
+            } icon: {
+                SettingsRowIcon(symbolName: "bell", fill: SettingsRowIcon.red)
+            }
+        }
+        .disabled(reminder.isChanging)
+        .frame(minHeight: 44)
+        .accessibilityHint("その日にまだ記録していないとき、決めた時刻に通知します")
+        .accessibilityIdentifier(AccessibilityID.Settings.reminder)
+        .listRowBackground(Theme.surface)
+        .alert(
+            "通知が許可されていません",
+            isPresented: Binding(get: { reminder.failure != nil }, set: { if !$0 { reminder.failure = nil } })
+        ) {
+            // iPhone の設定の、このアプリの通知の画面を開く。
+            if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                Link("設定を開く", destination: url)
+            }
+            Button("キャンセル", role: .cancel) {}
+        } message: {
+            Text("iPhone の設定で、このアプリの通知を許可すると使えるようになります。")
+        }
+    }
+
+    /// リマインダーを出す時刻（オンの間だけ出す）。
+    private func reminderTimeRow(_ reminder: DailyReminder) -> some View {
+        DatePicker(
+            selection: Binding(
+                get: { date(for: reminder.time) },
+                set: { date in
+                    let components = calendar.dateComponents([.hour, .minute], from: date)
+                    let time = ReminderTime(hour: components.hour ?? 0, minute: components.minute ?? 0)
+                    let lastTypedAt = model.lastTypedAt()
+                    Task { await reminder.setTime(time, lastRecordedAt: lastTypedAt, calendar: calendar) }
+                }
+            ),
+            displayedComponents: .hourAndMinute
+        ) {
+            Label {
+                Text(LocalizedStringResource(
+                    "時刻（リマインダー）", defaultValue: "時刻",
+                    comment: "設定の「記録のリマインダー」の下の行。通知を出す時刻を選ぶ"
+                ))
+                .foregroundStyle(Theme.ink)
+            } icon: {
+                SettingsRowIcon(symbolName: "clock", fill: SettingsRowIcon.gray)
+            }
+        }
+        .frame(minHeight: 44)
+        .accessibilityIdentifier(AccessibilityID.Settings.reminderTime)
+        .listRowBackground(Theme.surface)
+    }
+
+    /// 時刻の欄に渡す日時（日はどれでもよいので、基準の日のその時刻にする）。
+    private func date(for time: ReminderTime) -> Date {
+        calendar.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: time.hour, minute: time.minute)) ?? .distantPast
     }
 
     // MARK: - iCloud 同期
@@ -678,6 +766,7 @@ struct SettingsRowIcon: View {
         ColorPair(light: value, dark: value).color
     }
 
+    static let red = fixed(Palette.category(.food).light)
     static let green = fixed(Palette.category(.daily).light)
     static let blue = fixed(Palette.category(.transport).light)
     static let purple = fixed(Palette.category(.entertainment).light)

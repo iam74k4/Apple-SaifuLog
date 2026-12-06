@@ -22,6 +22,8 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// アプリのロック（アプリで 1 つ。`SaifuLogApp` が渡す）。ロック中は、Siri・ショートカットからの頼みを待たせる。
     @Environment(AppLock.self) private var appLock: AppLock?
+    /// 記録のリマインダー（アプリで 1 つ。`SaifuLogApp` が渡す）。記録が変わるたびに、通知を予約し直す。
+    @Environment(DailyReminder.self) private var reminder: DailyReminder?
     /// Siri・ショートカットからの頼みの受け箱（アプリで 1 つ）。
     private var quickActions: QuickActionInbox { .shared }
 
@@ -146,6 +148,7 @@ struct HomeView: View {
                     recordDueRecurringEntries()
                     // 起動の途中（案内の間・保存先を開く前）に受けた Siri・ショートカットの頼みを行う。
                     deliverQuickActions()
+                    refreshReminder()
                 }
                 // Siri・ショートカットからの頼み（アプリを開いてから届く）と、待っていた頼みを行う時機（読み取りが終わったとき・
                 // ロックを解いたとき）。
@@ -167,6 +170,8 @@ struct HomeView: View {
                     model.categories.reload()
                     model.cards.reload()
                     model.refreshCategoryQuestions()
+                    // 今日の記録を足した・消したら、今日の分のリマインダーを外す・戻す。
+                    refreshReminder()
                 }
                 // iCloud で届いたほかの端末の変更でも読み直す（didSave にならないため。帯とタイムラインは @Query が追う）。
                 // ほかの端末が同じ月のくり返しの記録を記録していたら片づける。
@@ -177,6 +182,8 @@ struct HomeView: View {
                     model.categories.reload()
                     model.cards.reload()
                     model.refreshCategoryQuestions()
+                    // ほかの端末で今日の記録を入れていたら、この端末の今日の分のリマインダーも外す。
+                    refreshReminder()
                 }
                 #if DEBUG || INTERNAL_DIAGNOSTICS
                 .sheet(isPresented: $showsDiagnostics) {
@@ -205,6 +212,7 @@ struct HomeView: View {
                         AIPrewarm.prewarmIfAvailable()
                         recordDueRecurringEntries()
                         deliverQuickActions()
+                        refreshReminder()
                     default:
                         break
                     }
@@ -213,6 +221,7 @@ struct HomeView: View {
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
                     model.refreshToday()
                     recordDueRecurringEntries()
+                    refreshReminder()
                 }
         }
         // カテゴリの一覧（作ったカテゴリの名前・記号・色）を、ホームから開くすべての画面とシートに渡す。
@@ -334,6 +343,13 @@ struct HomeView: View {
     private func recordDueRecurringEntries() {
         guard !hidesContent else { return }
         model.recordDueRecurringEntries(calendar: calendar)
+    }
+
+    /// 記録のリマインダーの通知を予約し直す（これからの数日分。今日もう記録していれば、今日の分は出さない）。オフなら何もしない。
+    /// 通知の文に家計の中身は無いので、ロックの画面を出している間も行う。
+    private func refreshReminder() {
+        guard let reminder else { return }
+        Task { await reminder.refresh(calendar: calendar) { model.lastTypedAt() } }
     }
 
     /// ロックを解いた（家計の画面を隠すのをやめた）ときに、待っていたものを前面に戻ったときと同じ順で行う。
