@@ -250,6 +250,11 @@ public enum LedgerQuestionAnswerer {
             points.append(LedgerTrend.Point(month: month, value: value.value))
         }
         guard points.dropLast().contains(where: { $0.value > 0 }) else { return nil }
+        // 記録を始める前の月は並べない（使い始めて 2 か月の人に 0 の月を 4 つ並べると、棒が右端に寄ってグラフが空いて
+        // 見えたため）。記録を始めた後の 0 の月（その月はカフェに行かなかった）は 0 として残す。
+        if let firstRecord = records.lazy.map(\.spentAt).min() {
+            points = Array(points.drop { $0.month.end <= firstRecord })
+        }
         return LedgerTrend(points: points)
     }
 
