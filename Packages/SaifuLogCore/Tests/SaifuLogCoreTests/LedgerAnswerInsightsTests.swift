@@ -108,6 +108,20 @@ struct LedgerAnswerInsightsTests {
         #expect(lastMonth.trend?.points.last?.month.start == Fixture.date(2026, 8, 1))
     }
 
+    @Test("記録を始める前の月は推移に並べず、始めた後の 0 の月は残す")
+    func trendStartsAtFirstRecord() throws {
+        let records = [
+            Self.record(500, 2026, 7, 20, category: .food), Self.record(1_200, 2026, 8, 5), Self.record(3_000, 2026, 9, 5),
+        ]
+        let total = try #require(Self.answer(LedgerQuestion(period: .thisMonth, metric: .expenseTotal), records)?.trend)
+        #expect(total.points.map(\.value) == [500, 1_200, 3_000])
+        #expect(total.points.first?.month.start == Fixture.date(2026, 7, 1))
+        let cafe = try #require(
+            Self.answer(LedgerQuestion(period: .thisMonth, metric: .categoryExpense, category: .cafe), records)?.trend
+        )
+        #expect(cafe.points.map(\.value) == [0, 1_200, 3_000])
+    }
+
     @Test("前の月に値が無いときと、月でない期間・金額でない指標には推移を付けない")
     func noTrend() {
         let onlyThisMonth = [Self.record(3_000, 2026, 9, 5)]
