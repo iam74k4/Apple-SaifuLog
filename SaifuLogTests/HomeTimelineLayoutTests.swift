@@ -249,32 +249,74 @@ private final class TimelineFixture {
 private final class FrameRecorder {
     var frames: [TimelineFrameKey: CGRect] = [:]
 
-    /// 待つ上限（秒）。前は 5 秒で、CI の iOS 26 のシミュレータ（作り直したばかりで初めて起動したもの）がほかの処理で遅いときに、
-    /// 大きな文字の件で並べ終える前に届いて落ちた（同じ件が手元と最新の iOS では通る）。落ち着かない不具合は位置が動き続けるもの
-    /// なので、上限を延ばしても見逃さない（通るときは落ち着いたところで返るので、時間は延びない）。
-    nonisolated static let settleLimit: TimeInterval = 15
+    /// 位置を見に行く間（ミリ秒）。
+    nonisolated static let pollInterval = 100
+    /// 落ち着いたとみなす、位置の変わらない見回りの回数（3 回で 0.3 秒ほど）。
+    nonisolated static let stableChecks = 3
+    /// 描かれてから落ち着くまでの見回りの上限（150 回で 15 秒ほど）。落ち着かない不具合は位置が動き続けるもので、そのときは
+    /// 見回りのたびに位置が変わるので、回数で数えても見逃さない。
+    nonisolated static let settleChecks = 150
+    /// 最初に描かれるまでの見回りの上限（600 回で 1 分ほど）。描かれないのは、落ち着かないのとは別の失敗。
+    nonisolated static let drawChecks = 600
 
-    /// 見える範囲（と `key` の行）が描かれ、位置が 0.3 秒のあいだ変わらなくなるまで待つ（最大 `settleLimit` 秒）。下端に合わせる動きや、
+    /// 見える範囲（と `key` の行）が描かれ、位置が `stableChecks` 回続けて変わらなくなるまで待つ。下端に合わせる動きや、
     /// 帯の高さが決まるまでの並べ直しが済んでから確かめるため。開いた後の操作で足した行は `key` に渡す（足した行が描かれる前の、
     /// 操作の前のまま動かない位置で返らないように）。
     ///
-    /// 上限までに落ち着かなければ `TimelineDidNotSettle` を投げて、そこで失敗にする。この不具合は見積もりが揺れて位置が動き続ける
-    /// ものなので、落ち着かないまま確かめると、動いている途中にたまたま条件を満たした位置で通ったり、下の端に無いと別の理由で
-    /// 落ちたりして、位置が落ち着かなかったこと自体が分からなくなるため。
+    /// 描かれてから `settleChecks` 回見回っても落ち着かなければ `TimelineDidNotSettle` を投げて、そこで失敗にする。この不具合は
+    /// 見積もりが揺れて位置が動き続けるものなので、落ち着かないまま確かめると、動いている途中にたまたま条件を満たした位置で
+    /// 通ったり、下の端に無いと別の理由で落ちたりして、位置が落ち着かなかったこと自体が分からなくなるため。
+    ///
+    /// 上限は時刻ではなく見回りの回数で数え、描かれる前の見回りは数えない。前は待ち始めから 15 秒の時刻で区切っていて、CI の
+    /// iOS 26 のシミュレータが止まるほど遅いとき（このテストの組に、最新の iOS の 8 倍の 186 秒かかった回があった）に、最初に
+    /// 並べるあいだメインスレッドが空かず、空いたときには時刻が過ぎていて、1 回目の見回りで初めて位置が届いたところで
+    /// 「落ち着かない」と落ちた（手元でも CPU に負荷をかけて同じ落ち方を出した）。止まっていたあいだは見回れないので、
+    /// その時間を動き続けた時間に数えない。
     func waitUntilSettled(_ label: String, drawing key: TimelineFrameKey = .viewport) async throws {
         var last = frames
-        var stableSince = Date.now
-        let deadline = Date.now.addingTimeInterval(Self.settleLimit)
-        while Date.now < deadline {
-            try await Task.sleep(for: .milliseconds(100))
+        var unchanged = 0
+        var checks = 0
+        var drawnChecks = 0
+        var changes: [String] = []
+        while true {
+            try await Task.sleep(for: .milliseconds(Self.pollInterval))
+            checks += 1
+            let drawn = isDrawn(.viewport) && isDrawn(key)
             if frames != last {
+                changes.append(Self.describeChanges(from: last, to: frames))
                 last = frames
-                stableSince = .now
-            } else if isDrawn(.viewport), isDrawn(key), Date.now.timeIntervalSince(stableSince) >= 0.3 {
-                return
+                unchanged = 0
+            } else {
+                unchanged += 1
+                if drawn, unchanged >= Self.stableChecks { return }
+            }
+            if drawn { drawnChecks += 1 }
+            if drawnChecks >= Self.settleChecks || (drawnChecks == 0 && checks >= Self.drawChecks) {
+                throw TimelineDidNotSettle(
+                    label: label, viewport: frames[.viewport],
+                    drawn: (viewport: isDrawn(.viewport), key: isDrawn(key)),
+                    recentChanges: ["全 \(changes.count) 回"] + Array(changes.prefix(2) + changes.dropFirst(2).suffix(6))
+                )
             }
         }
-        throw TimelineDidNotSettle(label: label, viewport: frames[.viewport])
+    }
+
+    /// 前と変わった位置を短く書く（落ち着かなかったときに、何が動き続けたかを知るため）。
+    private static func describeChanges(from old: [TimelineFrameKey: CGRect], to new: [TimelineFrameKey: CGRect]) -> String {
+        let keys = Set(old.keys).union(new.keys).filter { old[$0] != new[$0] }
+        let samples = keys.prefix(2).map { key in
+            let name = switch key {
+            case .viewport: "viewport"
+            case .row(let id): "row …\(String(describing: id).suffix(12))"
+            }
+            return "\(name): \(old[key].map(Self.short) ?? "なし") → \(new[key].map(Self.short) ?? "なし")"
+        }
+        let time = Date.now.formatted(.dateTime.minute().second().secondFraction(.fractional(2)))
+        return "[\(time)] \(keys.count) 件（viewport \(keys.contains(.viewport) ? "あり" : "なし")）: " + samples.joined(separator: " / ")
+    }
+
+    private static func short(_ rect: CGRect) -> String {
+        rect.isNull ? "null" : String(format: "y %.1f h %.1f", rect.minY, rect.height)
     }
 
     private func isDrawn(_ key: TimelineFrameKey) -> Bool {
@@ -286,9 +328,15 @@ private final class FrameRecorder {
 private struct TimelineDidNotSettle: Error, CustomStringConvertible {
     let label: String
     let viewport: CGRect?
+    /// 見える範囲と、待っていた行が描かれていたか。
+    let drawn: (viewport: Bool, key: Bool)
+    /// 最後のほうの位置の変わり方（新しいものが後ろ）。
+    let recentChanges: [String]
 
     var description: String {
         let viewport = viewport.map { "\($0)" } ?? "描かれていない"
-        return "タイムラインの行と見える範囲の位置が \(Int(FrameRecorder.settleLimit)) 秒たっても落ち着きませんでした（\(label)。見える範囲 \(viewport)）"
+        let changes = recentChanges.isEmpty ? "なし" : recentChanges.joined(separator: "\n  ")
+        return "タイムラインの行と見える範囲の位置が \(FrameRecorder.settleChecks) 回見回っても落ち着きませんでした（\(label)。見える範囲 \(viewport)。"
+            + "描かれたか: 見える範囲 \(drawn.viewport)・待った行 \(drawn.key)）\n最後の変わり方:\n  \(changes)"
     }
 }
