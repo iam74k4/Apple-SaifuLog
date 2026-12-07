@@ -177,6 +177,20 @@ extension Entry {
         descriptor.fetchLimit = limit
         return descriptor
     }
+
+    /// 利用者が自分で入れた、いちばん新しい記録（記録した日時の順）。記録のリマインダーが「今日はもう記録したか」を見る。
+    ///
+    /// くり返しの記録（アプリが記録した）と CSV から読み込んだ記録は数えない（今日の支出を入れたことにならないため）。
+    static var latestTypedDescriptor: FetchDescriptor<Entry> {
+        let recurring = EntrySource.recurring.rawValue
+        let imported = EntrySource.imported.rawValue
+        var descriptor = FetchDescriptor<Entry>(
+            predicate: #Predicate { $0.sourceRawValue != recurring && $0.sourceRawValue != imported },
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        )
+        descriptor.fetchLimit = 1
+        return descriptor
+    }
 }
 
 /// 集計（SaifuLogCore の LedgerSummary・MonthlySummary）と CSV の書き出し（LedgerCSVWriter）にそのまま渡せるようにする。

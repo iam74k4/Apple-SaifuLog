@@ -731,6 +731,11 @@ struct ReplyHintLine: View {
             label(Text("設定の「カード」でカードを登録すると、「カードで」の記録をカードごとに数えます"), systemImage: "creditcard")
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("ヒント: 設定の「カード」でカードを登録すると、「カードで」の記録をカードごとに数えます"))
+        case .reminder:
+            label(Text("設定の「記録のリマインダー」をオンにすると、記録していない日の夜にお知らせします"), systemImage: "bell")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("ヒント: 設定の「記録のリマインダー」をオンにすると、記録していない日の夜にお知らせします"))
+                .accessibilityIdentifier(AccessibilityID.Reply.reminderHint)
         }
     }
 

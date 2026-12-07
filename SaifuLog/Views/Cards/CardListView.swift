@@ -237,7 +237,8 @@ struct CardStatementView: View {
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollEdgeEffectStyle(.hard, for: .top)
+        // 下に浮く締め送りのバーの後ろで記録の行が透けて重ならないよう、下もはっきりした効果にする（月のまとめと同じ）。
+        .scrollEdgeEffectStyle(.hard, for: [.top, .bottom])
         .background(Theme.background)
         .navigationTitle(Text(verbatim: model.card.name))
         .navigationBarTitleDisplayMode(.inline)

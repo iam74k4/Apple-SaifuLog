@@ -16,6 +16,9 @@ struct AppSettingsTests {
         #expect(AppSettings.appLockEnabled.key == "appLock.enabled")
         #expect(AppSettings.correctionHintShownCount.key == "replyHint.correction.shownCount")
         #expect(AppSettings.hasCorrectedEntry.key == "replyHint.correction.done")
+        #expect(AppSettings.dailyReminderEnabled.key == "dailyReminder.enabled")
+        #expect(AppSettings.dailyReminderMinutes.key == "dailyReminder.minutes")
+        #expect(AppSettings.reminderHintShown.key == "replyHint.reminder.shown")
         // やめたカレンダーのヒントのキーは、ほかの設定に使い回さない（前の版の値が端末に残っているため）。
         #expect(!AppSettings.allKeys.contains("replyHint.calendar.shownCount"))
         #expect(!AppSettings.allKeys.contains("replyHint.calendar.done"))
@@ -27,6 +30,9 @@ struct AppSettingsTests {
         #expect(AppSettings.iCloudSyncEnabled.defaultValue == false)
         // アプリのロックは、利用者がオンにしたときだけ。
         #expect(AppSettings.appLockEnabled.defaultValue == false)
+        // 記録のリマインダーも、利用者がオンにしたときだけ通知する。時刻の既定は 21:00。
+        #expect(AppSettings.dailyReminderEnabled.defaultValue == false)
+        #expect(AppSettings.dailyReminderMinutes.defaultValue == ReminderTime.default.minutesFromMidnight)
     }
 
     /// 前の版の「週の始まり」のキーは、ほかの設定に使い回さない（前の版で選んだ値が端末に残っているため）。

@@ -48,6 +48,11 @@ struct EntryStore {
         try commit()
     }
 
+    /// 利用者が自分で入れた、いちばん新しい記録の日時（記録のリマインダーが、今日もう記録したかを見る）。無いか読めなければ nil。
+    func lastTypedAt() -> Date? {
+        (try? context.fetch(Entry.latestTypedDescriptor))?.first?.createdAt
+    }
+
     /// 記録がまだ保存先にあるか（ほかの端末で消されていないか）。ID だけで確かめ、記録の値には触れない。
     ///
     /// iCloud で届いた削除は、SwiftData が読み込み済みの記録の値を空にするので、値を読むとアプリが落ちうる（Apple の開発者

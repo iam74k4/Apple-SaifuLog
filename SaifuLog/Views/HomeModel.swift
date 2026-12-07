@@ -1502,6 +1502,13 @@ final class HomeModel {
         )
     }
 
+    // MARK: - 記録のリマインダー
+
+    /// 利用者が自分で入れた、いちばん新しい記録の日時（`DailyReminder` が、今日の分の通知を出すかを決める）。
+    func lastTypedAt() -> Date? {
+        store.lastTypedAt()
+    }
+
     // MARK: - 設定
 
     /// 「設定」へ進む（帯の右上の歯車を押したとき）。

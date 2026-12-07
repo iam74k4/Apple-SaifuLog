@@ -308,8 +308,13 @@ private struct ReceiptReadyView: View {
     private var linesSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             ReceiptSectionLabel("品目")
-            VStack(spacing: 8) {
-                ForEach($model.lines) { $line in
+            // 品目は 1 枚のカードに区切り線で並べる（前は 1 品目ごとに 1 枚のカードで、7 品目のレシートを確かめるのに長く
+            // スクロールした）。
+            VStack(spacing: 0) {
+                ForEach(Array($model.lines.enumerated()), id: \.element.id) { index, $line in
+                    if index > 0 {
+                        Divider().padding(.leading, 56)
+                    }
                     ReceiptLineRow(
                         line: $line,
                         displayName: model.displayName(of: line),
@@ -319,6 +324,8 @@ private struct ReceiptReadyView: View {
                     )
                 }
             }
+            .padding(.vertical, 4)
+            .background(Theme.surface, in: .rect(cornerRadius: 16))
         }
     }
 
@@ -413,23 +420,65 @@ private struct ReceiptLineRow: View {
     @FocusState private var isEditingAmount: Bool
 
     var body: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                stackedRow
+            } else {
+                compactRow
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// ふつうの文字の大きさの行。左から印・カテゴリの印（押すと選ぶ）・品名とその下のカテゴリの名前・金額を 1 行に並べる
+    /// （前は品名の行と、金額とカテゴリの欄の行の 2 段で、1 品目の高さが倍あった）。
+    private var compactRow: some View {
+        HStack(alignment: .center, spacing: 4) {
+            includeButton
+            if showsCategory {
+                ReceiptCategoryMenu(category: $line.category, compact: true)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                nameField
+                if let detail = compactDetail {
+                    detail
+                        .font(.caption)
+                        .foregroundStyle(Theme.inkSecondary)
+                        .lineLimit(1)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            amountField
+                .frame(width: 104)
+        }
+        // 外した行は薄くし、取り消し線と「外した」の語でも示す（色だけで伝えない）。
+        .opacity(line.isIncluded ? 1 : 0.6)
+    }
+
+    /// 品名の下の小さな文（カテゴリの名前・数量・値引き・外したこと）。カテゴリの名前は印のメニューが読むので、VoiceOver では読まない。
+    private var compactDetail: Text? {
+        var parts: [String] = []
+        if showsCategory { parts.append(catalog.localizedName(for: line.category)) }
+        parts += noteParts
+        return parts.isEmpty ? nil : Text(verbatim: parts.joined(separator: " · "))
+    }
+
+    /// アクセシビリティサイズの文字の行。品名・金額・カテゴリを縦に並べる（横に並べると品名が切れて読めないため）。
+    private var stackedRow: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center, spacing: 10) {
                     includeButton
-                    TextField(text: $line.name, prompt: Text(verbatim: displayName).foregroundStyle(Theme.inkSecondary)) {
-                        Text("品名")
-                    }
-                    .submitLabel(.done)
-                    .strikethrough(!line.isIncluded)
+                    nameField
                 }
-                if dynamicTypeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: 8) { valueFields }
-                } else {
-                    HStack(spacing: 8) { valueFields }
+                amountField
+                if showsCategory {
+                    ReceiptCategoryMenu(category: $line.category, compact: false)
                 }
             }
-            // 外した行は薄くし、取り消し線と「外した」の語でも示す（色だけで伝えない）。注記は薄くしない（読めるように）。
             .opacity(line.isIncluded ? 1 : 0.6)
             if let note {
                 note
@@ -437,9 +486,15 @@ private struct ReceiptLineRow: View {
                     .foregroundStyle(Theme.inkSecondary)
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface, in: .rect(cornerRadius: 16))
+        .padding(.vertical, 6)
+    }
+
+    private var nameField: some View {
+        TextField(text: $line.name, prompt: Text(verbatim: displayName).foregroundStyle(Theme.inkSecondary)) {
+            Text("品名")
+        }
+        .submitLabel(.done)
+        .strikethrough(!line.isIncluded)
     }
 
     private var includeButton: some View {
@@ -459,8 +514,7 @@ private struct ReceiptLineRow: View {
         .accessibilityAction(named: line.isIncluded ? Text("外す") : Text("戻す")) { setIncluded(!line.isIncluded) }
     }
 
-    @ViewBuilder
-    private var valueFields: some View {
+    private var amountField: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(verbatim: "¥")
                 .foregroundStyle(Theme.inkSecondary)
@@ -469,6 +523,7 @@ private struct ReceiptLineRow: View {
                 Text("金額（円）")
             }
             .keyboardType(.numberPad)
+            .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
             .monospacedDigit()
             .focused($isEditingAmount)
             // 打っている間は区切りを入れず、入力欄を離れたときにそろえる（`formatsAmountAfterEditing` の説明。この欄は品目の
@@ -476,16 +531,17 @@ private struct ReceiptLineRow: View {
             .formatsAmountAfterEditing(isEditing: isEditingAmount, normalize: normalizeAmount)
         }
         .font(.headline)
-        .padding(.horizontal, 12)
-        .frame(minWidth: 120, maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 160, minHeight: 44, alignment: .leading)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .background(Theme.background, in: .rect(cornerRadius: 12))
-        if showsCategory {
-            ReceiptCategoryMenu(category: $line.category)
-        }
     }
 
     /// 数量・値引き・外したことの注記。軽減税率の印は出さない（記録には関わらず、どの食品にも付いて行を長くするだけのため）。
     private var note: Text? {
+        noteParts.isEmpty ? nil : Text(verbatim: noteParts.joined(separator: " · "))
+    }
+
+    private var noteParts: [String] {
         var parts: [String] = []
         if let quantity = line.quantity, let unitPrice = line.unitPrice {
             parts.append("\(quantity) × \(YenFormatter.string(from: unitPrice))")
@@ -496,7 +552,7 @@ private struct ReceiptLineRow: View {
         if !line.isIncluded {
             parts.append(String(localized: "外した"))
         }
-        return parts.isEmpty ? nil : Text(verbatim: parts.joined(separator: " · "))
+        return parts
     }
 
     private var spokenSummary: String {
@@ -512,6 +568,8 @@ private struct ReceiptLineRow: View {
 /// カテゴリを選ぶメニュー（色と記号の丸と名前）。
 private struct ReceiptCategoryMenu: View {
     @Binding var category: EntryCategory
+    /// 品目の行の、印だけの形（押せる大きさは 44 × 44。名前は行の品名の下に出す）。
+    var compact = false
 
     @Environment(\.categoryCatalog) private var catalog
 
@@ -530,20 +588,26 @@ private struct ReceiptCategoryMenu: View {
                 Text("カテゴリ")
             }
         } label: {
-            HStack(spacing: 8) {
+            if compact {
                 CategoryIcon(category: category)
-                catalog.label(for: category)
-                    .foregroundStyle(Theme.ink)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption)
-                    .foregroundStyle(Theme.inkSecondary)
-                    .accessibilityHidden(true)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            } else {
+                HStack(spacing: 8) {
+                    CategoryIcon(category: category)
+                    catalog.label(for: category)
+                        .foregroundStyle(Theme.ink)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption)
+                        .foregroundStyle(Theme.inkSecondary)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Theme.background, in: .rect(cornerRadius: 12))
+                .contentShape(.rect(cornerRadius: 12))
             }
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Theme.background, in: .rect(cornerRadius: 12))
-            .contentShape(.rect(cornerRadius: 12))
         }
         .accessibilityLabel(Text("カテゴリ"))
         .accessibilityValue(catalog.label(for: category))

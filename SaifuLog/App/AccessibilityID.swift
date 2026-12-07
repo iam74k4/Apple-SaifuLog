@@ -38,6 +38,8 @@ enum AccessibilityID {
         static let createCategory = "reply.createCategory"
         /// 返事の下の、チャットでの直し方のヒント。
         static let correctionHint = "reply.correctionHint"
+        /// 返事の下の、記録のリマインダーの案内。
+        static let reminderHint = "reply.reminderHint"
         /// チャットの操作や読めなかった文への知らせの見出し（「金額を直しました」など）。
         static let noticeTitle = "reply.noticeTitle"
         /// 質問の答えの数字と見出しの要素。
@@ -63,6 +65,8 @@ enum AccessibilityID {
         static let categories = "settings.categories"
         static let cards = "settings.cards"
         static let recurring = "settings.recurring"
+        static let reminder = "settings.reminder"
+        static let reminderTime = "settings.reminderTime"
         static let iCloudSync = "settings.iCloudSync"
         static let appLock = "settings.appLock"
         static let export = "settings.export"
