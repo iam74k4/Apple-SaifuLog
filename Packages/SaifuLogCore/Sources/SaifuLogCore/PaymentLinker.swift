@@ -227,7 +227,9 @@ public struct PaymentLinker: Sendable {
                 terms.append(Term(folded: Array(name + Self.bareCard), kind: .card(card.id), standsAlone: true, namesCard: true))
             }
         }
-        terms += Self.genericTerms
+        // 登録したカードの名前と同じ語（「JCB」と登録した）は、登録したカードとして拾う（同じ長さの語は並びが決まらないため）。
+        let registered = Set(terms.map(\.folded))
+        terms += Self.genericTerms.filter { !registered.contains($0.folded) }
         return terms.sorted { $0.folded.count > $1.folded.count }
     }
 
@@ -344,6 +346,13 @@ public struct PaymentLinker: Sendable {
             Term("現金", .cash, standsAlone: true),
             Term("キャッシュ", .cash, requiresSuffix: true),
         ]
+        // カードのブランドの名前だけ（「VISAで」「JCB払い」）。名前を書かずに「カードで」と書いたのと同じ、いつものカードにする
+        // （「VISAカードで」と同じ。レシートの支払いの行のブランドもいつものカードにしている）。ブランドの名前は品物や店の名前にも
+        // 出うるので、後ろに「で」「払い」などが続くときだけ拾う。
+        terms += [
+            "VISA", "Mastercard", "Master", "JCB", "AMEX", "アメックス", "American Express", "アメリカン・エキスプレス",
+            "Diners", "ダイナース",
+        ].map { Term($0, .defaultCard, requiresSuffix: true, namesCard: true) }
         // 電子マネーとコード決済は、チャージする（「Suica チャージ」）ので 1 語では除かない。
         terms += [
             "PayPay", "ペイペイ", "楽天ペイ", "d払い", "auPAY", "au PAY", "メルペイ", "LINE Pay", "LINEPay", "Apple Pay", "ApplePay",
