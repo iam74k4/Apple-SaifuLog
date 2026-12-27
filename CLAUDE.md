@@ -293,12 +293,13 @@
   - 例: `git checkout develop && git pull && git checkout -b feature/one-line-input`
   - 例外は、審査でリジェクトされた版の直しだけ。main から切り、main へ PR を出す（`docs/release-flow.md` の「リジェクトされたら」）
 
-**main に打つタグ `v<MARKETING_VERSION>` がリリースの合図になる。** 人が `make tag` で打つと、App Store Connect への
+**develop → main のマージがリリースになる。** `auto-release.yml` がタグ `v<MARKETING_VERSION>` を打ち、App Store Connect への
 アップロードと審査への提出が自動で走り、配信が始まると GitHub Release が自動で作られる（`docs/release-flow.md`）。
-main へのマージだけでは何も走らない。**タグは所有者が打つ。頼まれていないのに打たない**（審査に出て、打ち直せないため）。
+**main へのマージと `make tag` は所有者がする。頼まれていないのにしない**（審査に出て、取り消せないため）。
+初回リリースの準備が済むまでは、`scripts/version.conf` の `AUTO_RELEASE=no` でタグを打たないようにしてある。
 タグは連番（`v1.2.3` の次は `v1.2.4`・`v1.3.0`・`v2.0.0` のどれか）で、付け替えない。
-ただし、GitHub Release を作る tag-release.yml は最初のリリースまで Actions で無効にしてある（2026-09-30、所有者の判断）。最初の
-タグを打つときに有効に戻す（`docs/release-flow.md` の「既定のブランチ」と「初回リリース（0.1.0）の進め方」の 7）。
+ただし、GitHub Release を作る tag-release.yml は最初のリリースまで Actions で無効にしてある（2026-09-30、所有者の判断）。初回
+リリースのときに有効に戻す（`docs/release-flow.md` の「既定のブランチ」と「初回リリース（0.1.0）の進め方」の 7）。
 CI の `build` は PR でだけ走る（マージの後の push では走らない）。
 既定のブランチは `develop`（手動実行の workflow_dispatch に、既定のブランチにワークフローがあることが要るため）。
 リリースするつもりのない変更を main へ入れない。main へ入れる前に実機で確かめるときは、release.yml を
@@ -393,7 +394,7 @@ docs: add privacy policy
   - `make version` — いまの `MARKETING_VERSION` を表示する
   - `make check-version` — `MARKETING_VERSION` と CHANGELOG 先頭の見出しの一致を確かめる
   - `make check-tag` — main の先頭にリリースのタグを打てるか（連番・版・CHANGELOG）を確かめるだけ。何も打たない
-  - `make tag` — main の先頭に `v<MARKETING_VERSION>` を打って push する。**App Store の審査に出る**
+  - `make tag` — main の先頭に `v<MARKETING_VERSION>` を打って push する。**App Store の審査に出る**。develop を通さずに main へ入れた直しを出すときに使う
   - `make archive` — Release の .xcarchive を `build/` に作る。`BUILD_NUMBER=…` でビルド番号を上書きできる。
     既定は署名あり。`ARCHIVE_SIGNING=NO` で署名なし（build.yml と `make ci`）、`ARCHIVE_KEYCHAIN=…` で署名に使う
     キーチェーンを指定する（release.yml が、証明書を取り込んだ使い捨てのキーチェーンを渡す）。
@@ -443,7 +444,7 @@ docs: add privacy policy
 - `CHANGELOG.md` の先頭のバージョン見出し（`## [X.Y.Z]`）を `MARKETING_VERSION` と一致させる。
   CI の `make check-version` がずれを止める。
 - 上げるのは審査に出す版を作るときだけ。TestFlight で試すだけなら版もタグも変えない（変わるのはビルド番号だけで、CI が付ける）。
-  審査に出したら（タグを打ったら）、配信を待たずに develop の版を次へ上げる。
+  審査に出したら、配信を待たずに develop の版を次へ上げる。
 - 版・タグ・ビルド番号の決まりは全リポジトリ共通で、`scripts/version.sh`（どこでも同じ中身。原本は Tool-AgentConfig の
   `templates/version.sh`）が守る。このリポジトリの設定は `scripts/version.conf`。
 - CHANGELOG の各バージョンの節は、そのまま App Store の「このバージョンでの変更点」と
