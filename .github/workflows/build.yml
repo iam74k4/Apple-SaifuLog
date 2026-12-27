@@ -180,7 +180,7 @@ jobs:
       # 提出物（Release・実機向け）を作る make archive と、その中のアーカイブの検査（アプリが
       # 入っているか＝SKIP_INSTALL、バージョンとビルド番号が Info.plist に反映されるか、
       # アイコンが入っているか、社内テスト用の診断画面が入っていないか）は、
-      # ここが無いと、版のタグを打った後の release.yml で初めて走る。そこで落ちると、main に
+      # ここが無いと、main へマージした後の release.yml で初めて走る。そこで落ちると、main に
       # リリースできないコミットとタグが残り、直すのに版を上げてもう一度 develop → main を回すことになる。
       #
       # 署名なし（ARCHIVE_SIGNING=NO）で、ASC_* も渡さないので Secrets は要らない

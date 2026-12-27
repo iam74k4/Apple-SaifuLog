@@ -3,7 +3,7 @@
 #   make version                       いまの MARKETING_VERSION を表示する
 #   make check-version                 MARKETING_VERSION と CHANGELOG.md の先頭の見出しが一致するか確かめる
 #   make check-tag                     main の先頭にリリースのタグを打てるか確かめるだけ（何も打たない）
-#   make tag                           main の先頭に v<MARKETING_VERSION> を打って push する（App Store の審査に出る）
+#   make tag                           main の先頭に v<MARKETING_VERSION> を打って push する（App Store の審査に出る。ふだんは auto-release.yml が打つ）
 #                                      連番か・版と CHANGELOG が合っているかを確かめ、打つ前に聞く。YES=1 で聞かない
 #   make archive [BUILD_NUMBER=123]    Release の .xcarchive を build/ に作る
 #                                      既定は署名あり。ARCHIVE_SIGNING=NO で署名なし（build.yml と make ci）、
@@ -115,7 +115,7 @@ RELEASE_ENTITLEMENT_VALUES ?= \
 # make upload は YES のアーカイブを TestFlight の社内テスト専用（testFlightInternalTestingOnly）で送る。社内テスト専用の
 # ビルドは、審査にも外部テストにも出せない（Apple が受け付けない）。
 #
-# YES を渡すのは release.yml の mode=testflight だけ。版のタグの push や mode=submit / upload / export は
+# YES を渡すのは release.yml の mode=testflight だけ。tag を付けた実行や mode=submit / upload / export は
 # NO（既定）のままにする。取り違えても App Store へ出すビルドに診断画面が入らないように、archive・export-ipa・upload は
 # アーカイブの中身（下の RELEASE_INTERNAL_MARKER）が INTERNAL_BUILD と合うかを確かめ、合わなければ止まる。
 # xcodebuild には常に SAIFULOG_INTERNAL_BUILD=$(INTERNAL_BUILD) を渡す（手元の Secrets.xcconfig などで YES に
@@ -306,7 +306,7 @@ archive: release-args check-version release-auth generate
 	@# $$(CURRENT_PROJECT_VERSION) を参照していないと、BUILD_NUMBER を渡しても番号が変わらず、
 	@# アップロードの段階で「同じビルド番号がある」と弾かれる。ここで先に止める。
 	@# アイコンも同じ理由で見る。AppIcon が空でもビルドとアーカイブは通ってしまい、
-	@# App Store Connect がアップロードを弾いて初めて分かる（版のタグを打った後になる）。
+	@# App Store Connect がアップロードを弾いて初めて分かる（main へマージした後になる）。
 	@# AppIcon に画像があれば actool がアプリの Info.plist に CFBundleIcons を足すので、その有無で確かめる。
 	@plist="$(RELEASE_ARCHIVE)/Info.plist"; \
 	ver=$$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleShortVersionString" "$$plist" 2>/dev/null); \
