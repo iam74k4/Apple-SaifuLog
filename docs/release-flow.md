@@ -88,7 +88,7 @@ PR: develop → main ─ マージ（ここでは何も走らない）
 ### 二重に出さないための歯止め
 
 - release.yml が自動で走るのは、`vX.Y.Z` の形のタグの push だけ。main や develop への push では走らない。
-- `make tag` も release.yml も、同じ `scripts/release-tag.sh` で、タグが連番か、`MARKETING_VERSION` と CHANGELOG の先頭の
+- `make tag` も release.yml も、同じ `scripts/version.sh` で、タグが連番か、`MARKETING_VERSION` と CHANGELOG の先頭の
   見出しと合っているか、main の履歴にあるコミットかを確かめる。手で打ったタグも、アーカイブの前に止まる。
 - 同じ版のタグが既にあれば、`make tag` は打たない。タグは打ち直さない（下の「[6. ブランチと保護ルール](#6-ブランチと保護ルール)」の
   Ruleset でも、タグの付け替えと削除を止める）。
@@ -221,7 +221,6 @@ Environment が解決される前に評価される。Environment 側に置く�
 |---|---|---|
 | `ASC_AUTO_SUBMIT` | （未設定 = 提出する） | `false` にすると、タグの push ではアップロードだけして審査に出さない。手動実行で、タグを選んで `mode=submit` を走らせたときは、この値に関係なく提出する |
 | `ASC_RELEASE_TYPE` | `AFTER_APPROVAL` | `MANUAL` にすると、審査を通っても自分で配信開始を押すまで公開されない |
-| `BUILD_NUMBER_OFFSET` | `0` | ビルド番号の底上げ。0 以上の整数で、先頭に 0 を付けない（`010` はシェルが 8 進数として読むので、release.yml が止める）。下の「[ビルド番号の決め方](#ビルド番号の決め方)」 |
 
 `ASC_RELEASE_TYPE=MANUAL` にした場合、審査通過後に App Store Connect で
 「このバージョンをリリース」を押すまで配信は始まらない。tag-release.yml は
@@ -492,8 +491,7 @@ App Store Connect に登録してあるが、**すべての機能を無料にし
 | アーカイブか export で、プロファイルに `com.apple.developer.default-data-protection` が無いと言われる | Bundle ID の設定で Data Protection（Complete Protection）がオンになっていない。「一度だけの準備」の 1 |
 | 「送る前に書き出して確かめる」に `書き出したアプリに、… のエンタイトルメントが載っていません` の警告が出る（`mode=export` の実行ではこのエラーで止まる） | アーカイブにエンタイトルメントが焼かれていない。署名なし（`ARCHIVE_SIGNING=NO`）のアーカイブだとこうなる。「アーカイブを作る」が `ARCHIVE_SIGNING=YES` で走ったか、ログの署名の行を確かめる（「[署名ありのアーカイブ](#署名ありのアーカイブ)」）。ふだんのリリースは照合が警告だけなので、そのまま送られ、そのビルドにはエンタイトルメントが載っていない |
 | `v<version> は承認済み（…）です` の notice が出て、アップロードがスキップされる | 承認のあとで、同じ版の実行をやり直した。その版にはもうビルドを送れないので、何も送らずに終えている（失敗ではない）。変更を出すには、版を上げてタグを打つ |
-| アップロードでビルド番号の重複を言われる | 手元から大きい番号で送った、または release.yml の名前を変えた。`BUILD_NUMBER_OFFSET` で底上げする |
-| `BUILD_NUMBER_OFFSET は 0 以上の整数（先頭に 0 を付けない）にしてください` | リポジトリ変数 `BUILD_NUMBER_OFFSET` に `010` のような値が入っている。先頭の 0 を外す |
+| アップロードでビルド番号の重複を言われる | 手元で `BUILD_NUMBER` に、いまの時刻の番号より大きい値を渡して送った。版を上げて出し直す（下の「[ビルド番号の決め方](#ビルド番号の決め方)」） |
 | `make upload は BUILD_NUMBER を読みません` | 手元で `make upload BUILD_NUMBER=…` とした。ビルド番号はアーカイブに焼かれている。`make archive BUILD_NUMBER=…` で作り直してから `make upload` する |
 | `make archive` が `アプリにアイコンが入っていません` で止まる／アップロードでアイコンが無い（`CFBundleIconName` や `Missing required icon`）と言われる | `AppIcon.appiconset` に画像が無いか、`Contents.json` の `filename` で参照されていない。1024 × 1024 の PNG を置いて参照する（下の「[アプリアイコン](#アプリアイコンappiconappiconset)」） |
 | アップロードで `Invalid large app icon`（透過・アルファチャンネル）と言われる | 1024 × 1024 の PNG に透過（アルファチャンネル）がある。透過なしで書き出し直す。`sips -g hasAlpha <PNG>` が `no` になればよい |
@@ -550,7 +548,7 @@ main へマージする前の develop のビルドを、TestFlight で自分の 
 
 ### 知っておくこと
 
-- ビルド番号は、審査に出すビルドと同じ release.yml の実行番号から付く（「[ビルド番号の決め方](#ビルド番号の決め方)」）。
+- ビルド番号は、審査に出すビルドと同じく、作ったときの時刻から付く（「[ビルド番号の決め方](#ビルド番号の決め方)」）。
   testflight の実行の分だけ番号が飛ぶが、同じ版の中で重ならず、いつも前より大きい
 - 同じ版で何度送ってもよい。版もタグも変えなくてよい。ただし、もう審査に出した版（タグ `v<version>` あり）では、
   アーカイブの前に止まる（承認された版には、Apple が TestFlight 用のビルドも受け付けない）。作業ブランチで
@@ -721,27 +719,18 @@ Apple Development の証明書の期限は 1 年。期限は「署名の証明�
 ### ビルド番号の決め方
 
 `CFBundleVersion` は「同じ版の中で、前に送ったものより必ず大きい」ことが求められる。
-release.yml は実行番号から機械的に付ける。
+release.yml は、作ったときの時刻から機械的に付ける。
 
 ```
-BUILD_NUMBER = BUILD_NUMBER_OFFSET + run_number × 100 + run_attempt
+BUILD_NUMBER = 1970 年からの分（./scripts/version.sh build-number。例: 29972745）
 ```
 
-`run_number` は release.yml の実行ごとに増えて戻らず、失敗したジョブの再実行では
-`run_attempt` だけが増える。これでリジェクト後の出し直しや再実行でも番号がぶつからない。
-release.yml の名前を変える（`run_number` が 1 に戻る）か、手元から大きい番号で送ったときは、
-リポジトリ変数 `BUILD_NUMBER_OFFSET` にそれより大きい値を入れる。
-
-`mode=testflight` の実行も同じ式で番号を付ける。TestFlight 用に別のワークフローを作らないのは、社内テスト用の
-ビルドも App Store へ出すビルドと同じ版の中で番号の重複を許されず、別のワークフローにすると `run_number` が 1 から
-別々に数えられて番号がぶつかるため。同じ release.yml の実行番号を分け合えば、mode にかかわらず番号は実行ごとに
-必ず増える。
-
-版を上げても番号は戻さない。iOS では版が変われば同じ番号を使ってもよいが、戻さなければ、番号だけでどの実行（どの
-コミット）のビルドかが分かる。
+人が上げる必要が無く、CI でも手元でも同じ式なので、後から作ったほうが必ず大きい。release.yml は 1 つずつしか
+走らないので、同じ分に 2 つ送ることは無い。リジェクト後の出し直しや再実行、`mode=testflight` でも番号はぶつからない。
+どのコミットのビルドかは、release.yml の実行の画面（ログの「ビルド番号」）で分かる。版を上げても番号は戻さない。
 
 `Config/Base.xcconfig` の `CURRENT_PROJECT_VERSION`（1）は手元のビルド用で、CI では使わない。
-手元から送るときは、`make archive BUILD_NUMBER=<CI より大きい番号>` でアーカイブを作り直してから
+手元から送るときは、`make archive BUILD_NUMBER=$(./scripts/version.sh build-number)` でアーカイブを作り直してから
 `make upload` する。`make upload` は `BUILD_NUMBER` を読まない（アーカイブに焼かれた番号で送る。
 違う値を渡すと止まる）。手元から審査に出すときも、`make tag` でタグを打っておく（打たないと、配信が始まったときに
 tag-release が「タグがありません」で止まる）。
@@ -767,15 +756,21 @@ tag-release が「タグがありません」で止まる）。
 | `check` | Environment `release`（App Store Connect の鍵）、`contents: read` | 配信状況を調べ、Release を作る版を決める。依存（`scripts/requirements.txt`）はここでだけ入れる |
 | `publish` | `contents: write` だけ（鍵も Environment も持たず、pip も実行しない） | GitHub Release の作成。本文はタグのコミットの `CHANGELOG.md` の節 |
 
-### `scripts/release-tag.sh`
+### `scripts/version.sh`
 
-版のタグを打つ・確かめる。`make tag`・`make check-tag` と release.yml が、同じこのスクリプトを通る。
+版とビルド番号の決まりを、どのリポジトリでも同じにするスクリプト。`make version`・`make check-version`・`make check-tag`・
+`make tag`、build.yml、release.yml、tag-release.yml が、すべてこれを通る。中身はどのリポジトリでも同じで、原本は
+Tool-AgentConfig の `templates/version.sh`。このリポジトリだけの設定（版のファイルなど）は `scripts/version.conf` に書く。
 
 | 操作 | 何をするか |
 |---|---|
-| `push`（`make tag`） | origin の main の先頭に `v<MARKETING_VERSION>` を打って push する。打つ前に版を入力させる（`make tag YES=1` で省く） |
-| `dry-run`（`make check-tag`） | 同じ確認だけをする。何も打たない |
-| `check <タグ>`（release.yml） | push されたタグでリリースしてよいかを確かめる |
+| `show`（`make version`） | 版だけを出す |
+| `files`（`make check-version`） | `MARKETING_VERSION` と CHANGELOG の先頭の見出しが同じ版か確かめる |
+| `build-number` | ビルド番号（1970 年からの分）を出す |
+| `check`（`make check-tag`） | main の先頭にタグを打てるか確かめる。何も打たない |
+| `tag`（`make tag`） | main の先頭に `v<MARKETING_VERSION>` を打って push する。打つ前に版を入力させる（`make tag YES=1` で省く） |
+| `verify <タグ>`（release.yml） | push されたタグでリリースしてよいかを確かめる |
+| `at-tag` | いまのコミットが、その版のタグか確かめる（手元から審査に出すビルドを作る前に使う） |
 
 確かめるのは、タグが `vX.Y.Z` の形か、コミットが main の履歴にあるか、`MARKETING_VERSION` と CHANGELOG の先頭の見出しが
 タグと同じか、直前のタグの次の番号か。直前のタグは、手元ではなく origin にあるもので決める。
@@ -824,12 +819,6 @@ fastlane を持ち込むと metadata ディレクトリ一式をリポジトリ�
 `CHANGELOG.md` から `## [X.Y.Z]` の節だけを取り出す。App Store のリリースノート
 （`--plain` で Markdown の記号を外す）と GitHub Release の本文の両方がこれを使う。
 二か所で別々に書くと食い違うため。
-
-### `scripts/check-version.sh`
-
-`Config/Base.xcconfig` の `MARKETING_VERSION` を読み、CHANGELOG 先頭のバージョン見出しと
-比べる。`--print` で版だけを出す。build.yml、release.yml、tag-release.yml、`make version`、`make tag` が
-すべてこれを通るので、版の読み方は 1 か所しかない。ubuntu のランナーでも動くよう POSIX sh で書いている。
 
 ### ランナーと道具の版
 
@@ -988,7 +977,7 @@ CloudKit は、スキーマに載った項目を後から暗号化フィール�
 - `scripts/pick-simulator.sh` — アプリのテストと UI テストを動かすシミュレータを選ぶ（`make test-app`・`make test-ui`。版を渡すと `make test-app-ios26`）
 - `scripts/prepare-simulator.sh` — iOS 26 での互換性の確認に使う版のシミュレータを用意する（ランタイムが無ければ入れる。build.yml）
 - `scripts/test-ai.sh` — 本物の端末内 AI の答え方のテストを動かし、飛ばされたら失敗にする（`make test-ai`。CI では動かさない）
-- `scripts/release-tag.sh` — 版のタグを打つ・確かめる（`make tag` / `make check-tag`・release.yml）
+- `scripts/version.sh` / `scripts/version.conf` — 版を読む・確かめる、タグを打つ、ビルド番号を出す（全リポジトリ共通の道具と、このリポジトリの設定）
 - `release.mk` — `make version` / `check-version` / `check-tag` / `tag` / `archive` / `export-ipa` / `upload`
 - `project.yml` — エンタイトルメント（データ保護・iCloud・aps-environment）の正。`SaifuLog/SaifuLog.entitlements` はここから生成する。
   ビルドの設定で書けない Info.plist のキー（`UIBackgroundModes`）は `SaifuLog/Info.plist`
@@ -1002,5 +991,4 @@ CloudKit は、スキーマに載った項目を後から暗号化フィール�
 - `scripts/asc.py` — App Store Connect API を叩く道具
 - `scripts/requirements.in` / `scripts/requirements.txt` — `asc.py` の依存（txt は版とハッシュで固定した生成物）
 - `scripts/changelog-section.sh` — CHANGELOG から該当バージョンの節を取り出す
-- `scripts/check-version.sh` — バージョンを読み、CHANGELOG との一致を確かめる
 - `CHANGELOG.md` — 変更履歴（各節がリリースノートになる）

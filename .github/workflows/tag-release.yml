@@ -88,15 +88,15 @@ jobs:
         run: |
           # 初めてのリリースの前は、main に scripts も Config も無い（最初のコミットだけ）。
           # 配信された版も無いので、何もせずに終える（3 時間おきの cron が毎回落ちないように）。
-          if [ ! -f scripts/check-version.sh ] || [ ! -f Config/Base.xcconfig ]; then
+          if [ ! -f scripts/version.sh ] || [ ! -f Config/Base.xcconfig ]; then
             echo "done=true" >> "$GITHUB_OUTPUT"
             echo "main にまだリリースの中身がありません（初めてのリリースの前）。何もしません。"
             exit 0
           fi
           # ubuntu には PlistBuddy も xcodebuild も無いので、Config/Base.xcconfig を
-          # sed / grep で読む。読み方は scripts/check-version.sh（POSIX sh）の 1 か所に
+          # sed / grep で読む。読み方は scripts/version.sh（POSIX sh）の 1 か所に
           # 寄せていて、build.yml / release.yml と同じ値になる。
-          VERSION=$(./scripts/check-version.sh --print)
+          VERSION=$(./scripts/version.sh show)
           # 「済み」は GitHub Release の有無で決める。タグは審査に出した時点であるので、
           # タグの有無では、配信されたかどうかは分からない。
           # main の版が済んでいれば、それより前の版も済んでいる（配信は版の順にしか進まない）。

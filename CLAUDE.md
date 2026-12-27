@@ -444,6 +444,8 @@ docs: add privacy policy
   CI の `make check-version` がずれを止める。
 - 上げるのは審査に出す版を作るときだけ。TestFlight で試すだけなら版もタグも変えない（変わるのはビルド番号だけで、CI が付ける）。
   審査に出したら（タグを打ったら）、配信を待たずに develop の版を次へ上げる。
+- 版・タグ・ビルド番号の決まりは全リポジトリ共通で、`scripts/version.sh`（どこでも同じ中身。原本は Tool-AgentConfig の
+  `templates/version.sh`）が守る。このリポジトリの設定は `scripts/version.conf`。
 - CHANGELOG の各バージョンの節は、そのまま App Store の「このバージョンでの変更点」と
   GitHub Release の本文になる。App Store は Markdown を表示せず、改行もそのまま出すので、節の中には
   見出し（### 追加 など）を置かず、太字・リンク・バッククォートも使わず、`- ` で始まる 1 項目 1 行の平文で書く。

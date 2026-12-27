@@ -221,22 +221,22 @@ RELEASE_AUTH = $(if $(and $(ASC_API_KEY_ID),$(ASC_API_ISSUER_ID),$(ASC_API_KEY_P
 
 .PHONY: version check-version check-tag tag archive export-ipa upload release-auth release-args
 
-# バージョンの読み方は scripts/check-version.sh の 1 か所に寄せている。
+# 版の読み方・タグの打ち方・ビルド番号の付け方は、どのリポジトリでも同じ scripts/version.sh の 1 か所に寄せている。
 # CI（build / release / tag-release）もこれを呼ぶので、書式を変えても片方だけ
 # 読めなくなることがない。
 version:
-	@./scripts/check-version.sh --print
+	@./scripts/version.sh show
 
 check-version:
-	@./scripts/check-version.sh
+	@./scripts/version.sh files
 
 # リリースのタグ。見るのは手元のブランチではなく origin/main の先頭なので、develop にいるまま打てる。
-# release.yml も同じスクリプト（check）を最初に通す。
+# release.yml も同じスクリプト（verify）を最初に通す。
 check-tag:
-	@./scripts/release-tag.sh dry-run
+	@./scripts/version.sh check
 
 tag:
-	@./scripts/release-tag.sh push $(if $(filter 1 YES yes,$(YES)),--yes)
+	@./scripts/version.sh tag $(if $(filter 1 YES yes,$(YES)),--yes)
 
 # 3 つのうち一部だけが入っていると、上の $(and) で認証フラグがまるごと落ち、
 # xcodebuild は Xcode のアカウントを探しにいって原因の分かりにくいエラーになる。先に止める。
@@ -311,7 +311,7 @@ archive: release-args check-version release-auth generate
 	@plist="$(RELEASE_ARCHIVE)/Info.plist"; \
 	ver=$$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleShortVersionString" "$$plist" 2>/dev/null); \
 	build=$$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleVersion" "$$plist" 2>/dev/null); \
-	want=$$(./scripts/check-version.sh --print); \
+	want=$$(./scripts/version.sh show); \
 	if [ -z "$$ver" ] || [ -z "$$build" ]; then \
 		echo "error: アーカイブにアプリが入っていません（$$plist に ApplicationProperties が無い）。アプリのターゲットの SKIP_INSTALL が NO か確かめてください。"; \
 		exit 1; \

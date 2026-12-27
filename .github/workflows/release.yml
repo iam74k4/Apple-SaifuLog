@@ -2,7 +2,7 @@ name: release
 
 # 版のタグ（v<MARKETING_VERSION>）の push で、App Store 提出用のアーカイブを作り、App Store Connect へ
 # アップロードして、そのまま審査に出すところまでを自動で進める。main へのマージだけでは何も走らない。
-# タグは make tag（scripts/release-tag.sh）で打つ。連番か、版と CHANGELOG が合っているかをそこで確かめ、
+# タグは make tag（scripts/version.sh）で打つ。連番か、版と CHANGELOG が合っているかをそこで確かめ、
 # このワークフローも最初に同じ確認をする（手で打ったタグもここで止まる）。
 #
 #   upload  … 開発用の証明書を一時キーチェーンに取り込んで署名ありのアーカイブを作り、クラウド署名で
@@ -92,8 +92,8 @@ jobs:
       - name: 出す版かどうかを判定
         id: plan
         run: |
-          # バージョンの読み方は scripts/check-version.sh の 1 か所に寄せている。
-          VERSION=$(./scripts/check-version.sh --print)
+          # バージョンの読み方は scripts/version.sh の 1 か所に寄せている。
+          VERSION=$(./scripts/version.sh show)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           # App Store へ出せるビルド（審査に出せる形）を送れるのは、submit は版のタグから、upload は main からだけ。
           # Environment（release）の配備の設定に develop を足したのは mode=testflight のためで、develop のビルドを審査に
@@ -105,7 +105,7 @@ jobs:
                 exit 1
               fi
               # 形・main の履歴にあるか・版と CHANGELOG との一致・連番を確かめる。make tag と同じ確認。
-              ./scripts/release-tag.sh check "$GITHUB_REF_NAME" HEAD ;;
+              ./scripts/version.sh verify "$GITHUB_REF_NAME" HEAD ;;
             upload)
               if [ "$GITHUB_REF" != refs/heads/main ]; then
                 echo "::error::mode=upload は main からだけ走らせられます（いま: ${GITHUB_REF_NAME}）。develop のビルドを実機で確かめるなら mode=testflight を選んでください。"
@@ -321,41 +321,20 @@ jobs:
       # ビルド番号（CFBundleVersion）は「同じ版の中で、前に送ったものより必ず大きい」ことが
       # 求められる。重複すると App Store Connect がアップロードを弾く。
       #
-      # Config/Base.xcconfig の CURRENT_PROJECT_VERSION を人が上げる方式だと、上げ忘れや、
-      # 同じ版を出し直したとき（リジェクト後など）に衝突する。そこで、このワークフローの
-      # 実行番号から機械的に作る。run_number は release.yml の実行ごとに 1 ずつ増え、
-      # 戻らない。失敗したジョブを「Re-run」すると run_number は同じまま run_attempt だけが
-      # 増えるので、それも混ぜる（アップロードまで済んでから落ちた実行を再実行しても、
-      # 番号がぶつからない）。
-      #   例: 12 回目の実行の 1 回目 → 1201、再実行 → 1202、13 回目 → 1301
-      # 同じ実行を 99 回まで再実行しても、次の実行の番号とは重ならない。
+      # Config/Base.xcconfig の CURRENT_PROJECT_VERSION を人が上げる方式だと、上げ忘れや、同じ版を出し直したとき
+      # （リジェクト後など）に衝突する。そこで、いまの時刻（1970 年からの分）を番号にする（scripts/version.sh の
+      # build-number）。このワークフローは 1 つずつしか走らない（上の concurrency）ので、同じ分に 2 つ送ることは無い。
       #
-      # release.yml の名前を変えると run_number は 1 からやり直しになる。そのときや、
-      # 手元から大きい番号で送ってしまったときは、リポジトリ変数 BUILD_NUMBER_OFFSET で
-      # 底上げする（docs/release-flow.md）。
-      #
-      # 版を上げても番号は戻さない。iOS は版が変われば同じ番号を使えるが、戻さなければ、番号だけで
-      # どの実行（どのコミット）のビルドかが分かる。
-      #
-      # mode=testflight もこの式で番号を付ける（TestFlight 用に別のワークフローを作らない）。社内テスト用のビルドも、
-      # App Store へ出すビルドと同じ版（MARKETING_VERSION）の中で番号の重複を許されない。別のワークフローにすると
-      # run_number が 1 から別々に数えられ、同じ版の中で番号がぶつかる。同じ release.yml の実行番号を分け合えば、
-      # mode にかかわらず、番号は実行ごとに必ず増える（testflight の実行の後のタグの実行は、それより大きい番号になる）。
+      # 手元から送るときも、mode=testflight も、同じ番号の付け方にする。どこから送っても、後から作ったほうが必ず大きい。
+      # 版を上げても番号は戻さない。
       - name: アーカイブを作る
         id: archive
         if: env.GO == 'true'
         env:
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
-          BUILD_NUMBER_OFFSET: ${{ vars.BUILD_NUMBER_OFFSET || '0' }}
         run: |
-          # 先頭の 0 を許すと、シェルの算術式が 8 進数として読む（010 → 8）。
-          case "$BUILD_NUMBER_OFFSET" in
-            '' | *[!0-9]* | 0?*)
-              echo "::error::リポジトリ変数 BUILD_NUMBER_OFFSET は 0 以上の整数（先頭に 0 を付けない）にしてください（いま: ${BUILD_NUMBER_OFFSET}）。"
-              exit 1 ;;
-          esac
-          BUILD_NUMBER=$(( BUILD_NUMBER_OFFSET + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))
+          BUILD_NUMBER=$(./scripts/version.sh build-number)
           echo "ビルド番号: $BUILD_NUMBER"
 
           # 開発用の証明書で署名する（ARCHIVE_SIGNING=YES）。証明書は上で取り込んだキーチェーンから使い、
