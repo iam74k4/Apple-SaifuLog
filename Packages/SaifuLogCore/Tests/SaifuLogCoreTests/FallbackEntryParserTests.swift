@@ -133,13 +133,13 @@ struct FallbackEntryParserTests {
 
     // MARK: - 上限の時間
 
-    /// 返らないまま止まった AI の代わり。取り消しに応じず、10 秒たつまで返らない。始めたことを `started` に知らせる。
+    /// 返らないまま止まった AI の代わり。取り消しに応じず、60 秒たつまで返らない。始めたことを `started` に知らせる。
     struct HangingParser: EntryParsing {
         var started: AsyncStream<Void>.Continuation?
 
         func parse(_ text: String) async throws -> [ParsedEntry] {
             started?.yield()
-            await sleepIgnoringCancellation(seconds: 10)
+            await sleepIgnoringCancellation(seconds: 60)
             return [FallbackEntryParserTests.aiEntry]
         }
     }
@@ -157,8 +157,8 @@ struct FallbackEntryParserTests {
 
         let entries = try await parser.parse("焼肉")
 
-        // 止まった AI（10 秒）を待っていないことが分かればよいので、テストを動かす端末の混み具合で揺れないよう大きく取る。
-        #expect(start.duration(to: clock.now) < .seconds(5))
+        // 止まった AI（60 秒）を待っていないことが分かればよいので、テストを動かす端末の混み具合で揺れないよう大きく取る。
+        #expect(start.duration(to: clock.now) < .seconds(30))
         #expect(entries == [Self.ruleEntry])
         #expect(recorder.reasons.count == 1)
         guard case .timedOut(let timeout) = try #require(recorder.reasons.first) else {

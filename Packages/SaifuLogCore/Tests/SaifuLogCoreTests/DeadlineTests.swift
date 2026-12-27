@@ -30,9 +30,9 @@ struct DeadlineTests {
 
     static let clock = ContinuousClock()
 
-    /// 時間切れ・取り消しで抜けるまでの時間の上限。止まった処理（10 秒）を待っていないことが分かればよいので、テストを動かす
-    /// 端末の混み具合で揺れないよう、上限の時間（0.2 秒）より十分に長く取る。
-    static let promptly: Duration = .seconds(5)
+    /// 時間切れ・取り消しで抜けるまでの時間の上限。止まった処理（60 秒）を待っていないことが分かればよいので、テストを動かす
+    /// 端末の混み具合で揺れないよう、上限の時間（0.2 秒）より十分に長く取る（5 秒では、混んだ CI で 6.7 秒かかって落ちた）。
+    static let promptly: Duration = .seconds(30)
 
     @Test("上限までに終われば、その値を返す")
     func returnsValueBeforeDeadline() async throws {
@@ -57,7 +57,7 @@ struct DeadlineTests {
         await #expect(throws: DeadlineExceeded(timeout: .milliseconds(200))) {
             try await withDeadline(.milliseconds(200)) {
                 await withTaskCancellationHandler {
-                    await sleepIgnoringCancellation(seconds: 10)
+                    await sleepIgnoringCancellation(seconds: 60)
                 } onCancel: {
                     cancelled.set()
                 }
@@ -75,10 +75,10 @@ struct DeadlineTests {
         let cancelled = Flag()
         let (started, startedContinuation) = AsyncStream.makeStream(of: Void.self)
         let task = Task {
-            try await withDeadline(.seconds(30)) {
+            try await withDeadline(.seconds(120)) {
                 await withTaskCancellationHandler {
                     startedContinuation.yield()
-                    await sleepIgnoringCancellation(seconds: 10)
+                    await sleepIgnoringCancellation(seconds: 60)
                 } onCancel: {
                     cancelled.set()
                 }
