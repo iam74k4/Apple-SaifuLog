@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """App Store Connect API を CI から叩くための小さな道具（iOS 版）。
 
-main へマージしたあとの「アップロード → 処理待ち → 審査提出 → 配信確認」を
+版のタグを打ったあとの「アップロード → 処理待ち → 審査提出 → 配信確認」を
 人手を挟まずに進めるために使う。fastlane を丸ごと持ち込むほどの量ではないので、
 必要な操作だけを置く。
 
@@ -36,7 +36,7 @@ import urllib.request
 BASE = "https://api.appstoreconnect.apple.com"
 PLATFORM = "IOS"
 
-# 配信が始まった状態。ここに来たらタグを打ってよい。
+# 配信が始まった状態。ここに来たら GitHub Release を作ってよい。
 # appVersionState では READY_FOR_DISTRIBUTION、旧 appStoreState では READY_FOR_SALE。
 LIVE_STATES = {"READY_FOR_SALE", "READY_FOR_DISTRIBUTION"}
 # 審査に出してから配信が始まるまでの、進行中の状態。App Store Connect は進行中の版を
@@ -53,8 +53,8 @@ IN_FLIGHT_STATES = {
     "PROCESSING_FOR_APP_STORE",
 }
 # 承認済み以降の状態。この版にはもう新しいビルドを送れない（Apple がアップロードを弾く）。
-# release.yml は、タグが付く前（承認から tag-release が気づくまで）にこの状態の版を
-# 見つけたら、アップロードせずに終える。
+# release.yml は、この状態の版を見つけたら（承認のあとで実行をやり直したときなど）、
+# アップロードせずに終える。
 CLOSED_STATES = LIVE_STATES | {
     "ACCEPTED",
     "PENDING_APPLE_RELEASE",
@@ -445,7 +445,7 @@ def find_or_create_version(app, version_string, release_type):
         )
         return editable["id"]
 
-    # 前の版の審査中に版を上げて main へマージすると、ここに来る。進行中の版があるあいだは
+    # 前の版の審査中に次の版のタグを打つと、ここに来る。進行中の版があるあいだは
     # 新しい版を作れず、POST は理由の分かりにくい 409 で落ちるので、先に止めて次の手を示す。
     in_flight = first_in_states(versions, IN_FLIGHT_STATES)
     if in_flight is not None:
@@ -456,7 +456,7 @@ def find_or_create_version(app, version_string, release_type):
             f"{old} の配信が始まるか、リジェクトされる（または審査から取り下げる）のを待ってから、"
             "失敗した submit ジョブを再実行してください（Re-run failed jobs）。"
             "アップロードしたビルドは TestFlight に残っているので、アップロードからやり直す必要はありません。"
-            f"{old} のタグと GitHub Release は、配信が始まれば tag-release が付けます。"
+            f"{old} の GitHub Release は、配信が始まれば tag-release が作ります。"
         )
 
     log(f"バージョン {version_string} を作ります（releaseType={release_type}）。")
@@ -657,7 +657,7 @@ def cmd_state(args):
             log(f"まだ App Store Connect に {args.version} の版がありません。ビルドを送れます。")
             return
         if args.require_live:
-            # 版がまだ無いのは、配信前のふつうの待ち時間。main へのマージから submit ジョブが版を
+            # 版がまだ無いのは、配信前のふつうの待ち時間。タグを打ってから submit ジョブが版を
             # 作る（書き換える）までの間と、初回に ASC_AUTO_SUBMIT=false で手で提出するまでの間
             # （数日かかりうる）がこれにあたる。失敗（1）ではなく「まだ配信前」（2）で返し、
             # 配信を待つ判定（cron で回す通知など）が、その間ずっと失敗にならないようにする。
@@ -691,11 +691,11 @@ def attached_build_number(version_id):
 
 
 def cmd_version_info(args):
-    """tag-release.yml が、タグを打つ版とコミットを決めるのに使う。
+    """tag-release.yml が、GitHub Release を作る版を決めるのに使う。
 
     main のバージョンではなく App Store Connect で配信中の版を見るのは、前の版の審査中に
-    次の版を main へ入れたときも、前の版に印を付けるため。ビルド番号は、どのコミットの
-    ビルドが配信されたかを逆算する（release.yml の実行番号から作っている）のに使う。
+    次の版を main へ入れたときも、前の版の Release を作るため。ビルド番号は、どの実行の
+    ビルドが配信されたかをログに残すため（release.yml の実行番号から作っている）。
 
     出力は $GITHUB_OUTPUT にそのまま足せる key=value の行。Apple から来た値を形も
     確かめずにシェルへ渡さないよう、ここで版とビルド番号と状態の書式を確かめる。

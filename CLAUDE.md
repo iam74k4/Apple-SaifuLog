@@ -271,7 +271,7 @@
     （⑦ の「カレンダー」の見方にした）・カレンダーのヒント・① の AI が使えるかの案内・設定の行ごとの説明・カテゴリの画面のはじめからあるカテゴリの一覧・
     シートの下の大きな「保存」「記録する」（右上の ✓ にした）・⑤ の品目の行の「軽減税率」（`docs/design.md` §15）。
   - 実機での確認の手段: release.yml の手動実行 `mode=testflight` で、develop のビルドを診断画面入りで TestFlight の
-    社内テスト専用に送れるようにした（審査には出ない。Environment `release` の配備ブランチは `main` と `develop`）。
+    社内テスト専用に送れるようにした（審査には出ない。Environment `release` で許すブランチは `main` と `develop`）。
     実際に TestFlight で入れての確認はまだ（`docs/release-flow.md` の「TestFlight で実機に入れる（社内テスト）」）。
   - 本物の端末内 AI の答え方のテスト（`make test-ai`。`SaifuLogTests/AIEvaluation/`）を足した。Apple Intelligence をオンにした Mac の
     シミュレータで、読み取り・カテゴリ・チャットの操作・質問を本物のモデルに頼んで確かめる（CI では動かさない）。2026-11-15 に
@@ -286,16 +286,20 @@
 ## Git 運用ルール（統一）
 
 ### ブランチ戦略（リポジトリ共通ルール）
-- **`main`**: リリース済みの安定版のみ。
+- **`main`**: 審査に出す安定版のみ。
 - **`develop`**: 統合ブランチ。すべての作業の統合先（GitFlow）。**develop へ直接コミットしない。**
 - **作業ブランチ**: **必ず `develop` から切る**。完了後に `develop` へマージ（PR）する。
   - 命名例: `feature/<概要>`, `fix/<概要>`, `docs/<概要>`, `chore/<概要>`
   - 例: `git checkout develop && git pull && git checkout -b feature/one-line-input`
+  - 例外は、審査でリジェクトされた版の直しだけ。main から切り、main へ PR を出す（`docs/release-flow.md` の「リジェクトされたら」）
 
-**`main` へのマージがリリースの合図になる。** App Store Connect へのアップロードと審査への
-提出が自動で走り、配信が始まるとタグと GitHub Release が自動で作られる（`docs/release-flow.md`）。
-ただし、タグを作る tag-release.yml は最初のリリースまで Actions で無効にしてある（2026-09-30、所有者の判断）。初めて main へ
-マージするときに有効に戻す（`docs/release-flow.md` の「既定のブランチ」と「初回リリース（0.1.0）の進め方」の 2）。
+**main に打つタグ `v<MARKETING_VERSION>` がリリースの合図になる。** 人が `make tag` で打つと、App Store Connect への
+アップロードと審査への提出が自動で走り、配信が始まると GitHub Release が自動で作られる（`docs/release-flow.md`）。
+main へのマージだけでは何も走らない。**タグは所有者が打つ。頼まれていないのに打たない**（審査に出て、打ち直せないため）。
+タグは連番（`v1.2.3` の次は `v1.2.4`・`v1.3.0`・`v2.0.0` のどれか）で、付け替えない。
+ただし、GitHub Release を作る tag-release.yml は最初のリリースまで Actions で無効にしてある（2026-09-30、所有者の判断）。最初の
+タグを打つときに有効に戻す（`docs/release-flow.md` の「既定のブランチ」と「初回リリース（0.1.0）の進め方」の 7）。
+CI の `build` は PR でだけ走る（マージの後の push では走らない）。
 既定のブランチは `develop`（手動実行の workflow_dispatch に、既定のブランチにワークフローがあることが要るため）。
 リリースするつもりのない変更を main へ入れない。main へ入れる前に実機で確かめるときは、release.yml を
 develop から `mode=testflight` で手動実行する（TestFlight の社内テスト専用。審査には出ない）。
@@ -388,6 +392,8 @@ docs: add privacy policy
 - `release.mk`（Makefile の末尾で読み込む）:
   - `make version` — いまの `MARKETING_VERSION` を表示する
   - `make check-version` — `MARKETING_VERSION` と CHANGELOG 先頭の見出しの一致を確かめる
+  - `make check-tag` — main の先頭にリリースのタグを打てるか（連番・版・CHANGELOG）を確かめるだけ。何も打たない
+  - `make tag` — main の先頭に `v<MARKETING_VERSION>` を打って push する。**App Store の審査に出る**
   - `make archive` — Release の .xcarchive を `build/` に作る。`BUILD_NUMBER=…` でビルド番号を上書きできる。
     既定は署名あり。`ARCHIVE_SIGNING=NO` で署名なし（build.yml と `make ci`）、`ARCHIVE_KEYCHAIN=…` で署名に使う
     キーチェーンを指定する（release.yml が、証明書を取り込んだ使い捨てのキーチェーンを渡す）。
@@ -436,6 +442,8 @@ docs: add privacy policy
   バージョンを書かない。二か所で別々に持つと食い違うため。
 - `CHANGELOG.md` の先頭のバージョン見出し（`## [X.Y.Z]`）を `MARKETING_VERSION` と一致させる。
   CI の `make check-version` がずれを止める。
+- 上げるのは審査に出す版を作るときだけ。TestFlight で試すだけなら版もタグも変えない（変わるのはビルド番号だけで、CI が付ける）。
+  審査に出したら（タグを打ったら）、配信を待たずに develop の版を次へ上げる。
 - CHANGELOG の各バージョンの節は、そのまま App Store の「このバージョンでの変更点」と
   GitHub Release の本文になる。App Store は Markdown を表示せず、改行もそのまま出すので、節の中には
   見出し（### 追加 など）を置かず、太字・リンク・バッククォートも使わず、`- ` で始まる 1 項目 1 行の平文で書く。
@@ -545,7 +553,7 @@ docs: add privacy policy
 
 ## ドキュメント
 - `docs/design.md` — プロダクトの設計と決定事項（入力と AI、収益化、画面、未決事項）
-- `docs/release-flow.md` — リリースフロー（main マージで App Store Connect へ自動アップロード。develop のビルドを
+- `docs/release-flow.md` — リリースフロー（main に打つタグで App Store Connect へ自動アップロードして審査へ。develop のビルドを
   TestFlight の社内テストで試す `mode=testflight` も）
 - `docs/app-store/` — App Store の掲載情報・審査メモ・App のプライバシーと年齢制限の回答の下書きとスクリーンショット、
   App Store Connect で所有者がすることの一覧（`docs/app-store/README.md`）
