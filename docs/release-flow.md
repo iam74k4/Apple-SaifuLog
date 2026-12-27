@@ -1,13 +1,13 @@
 # リリースフロー
 
-`develop` を `main` へマージすると、そこから先は自動で進む。アーカイブ、署名、
-App Store Connect へのアップロード、審査への提出、配信後のタグ打ちまで、
-人が押すボタンは無い。
+`develop` を `main` へマージしてから `make tag` でタグ `v<version>` を打つと、そこから先は自動で進む。
+アーカイブ、署名、App Store Connect へのアップロード、審査への提出、配信後の GitHub Release まで、
+人が押すボタンは無い。main へのマージだけでは何も走らない。
 
 > **現状:** 仕組みは用意してあるが、まだ一度も通していない（最初のリリース前）。
 > 初回は下の「[一度だけの準備](#一度だけの準備)」と「[初回リリース（0.1.0）の進め方](#初回リリース010の進め方)」から始める。
-> 配信後にタグと GitHub Release を作る tag-release.yml は、最初のリリースまで Actions で無効にしてある（2026-09-30 から）。
-> 初めて main へマージするときに有効に戻す（「[既定のブランチ](#既定のブランチ)」と「初回リリース」の 2）。
+> 配信後に GitHub Release を作る tag-release.yml は、最初のリリースまで Actions で無効にしてある（2026-09-30 から）。
+> 最初のタグを打つときに有効に戻す（「[既定のブランチ](#既定のブランチ)」と「初回リリース」の 7）。
 
 ---
 
@@ -20,9 +20,13 @@ App Store Connect へのアップロード、審査への提出、配信後の�
 develop で統合
    │  バージョンを上げ、CHANGELOG を整える
    ▼
-PR: develop → main ─ マージ ─▶ release.yml
+PR: develop → main ─ マージ（ここでは何も走らない）
+   │  make tag（main の先頭に v<version> を打って push する）
+   ▼
+タグ v<version> ─────────────▶ release.yml
                                   │
                                   ├─ upload（macOS: xcode-27）
+                                  │    タグが連番で、版・CHANGELOG と合っているかを確かめ、
                                   │    承認済みの版でないかを App Store Connect で確かめ、
                                   │    開発用の証明書を使い捨てのキーチェーンに取り込み、
                                   │    make archive で署名ありの .xcarchive を作り、
@@ -41,28 +45,38 @@ PR: develop → main ─ マージ ─▶ release.yml
                                   ▼
                             tag-release.yml（3 時間おき）
                                App Store Connect で配信中の版を見つけたら、
-                               そのビルドを作ったコミットに
-                               タグ v<version> と GitHub Release を作る
+                               そのタグの GitHub Release を作る
 ```
 
 | 誰が | 何を |
 |---|---|
-| 自動（build.yml） | PR と push のたびに `make build`・`make check-strings`（String Catalog とコードの文字列の整合）・`make test`（コアのテスト）・`make build-tests` と `make test-app`（アプリのテストのビルドと、シミュレータでの実行）・`make test-ui`（画面を操作する UI テスト。初回の案内・記録と取り消し・チャットの操作・カレンダー・月のまとめ・設定・レシート・アクセシビリティの検査・大きな文字などを、Debug のビルドの UI テスト用の状態で押して確かめる）・`make test-app-ios26`（アプリのテストを iOS 26.2 のシミュレータでも。iOS 26 の SwiftData などの動作の違いを確かめる。ランタイムが無ければ `scripts/prepare-simulator.sh` で入れる）・`make check-version` と、署名なしの `make archive`（提出物と同じ Release・実機向けの組み立てを、マージ前に一度通す。バージョン・ビルド番号・アイコンがアプリの Info.plist に入っているかと、社内テスト用の診断画面と撮影用のデモが入っていないかも見る） |
-| 自動（release.yml / upload） | 承認済みの版ならスキップ、アーカイブ（開発用の証明書で署名）、エンタイトルメントの照合（送らずに書き出す。いまは抜けていても警告だけ）、クラウド署名、App Store Connect へのアップロード |
+| 自動（build.yml） | PR のたびに（マージの後の push では走らない） `make build`・`make check-strings`（String Catalog とコードの文字列の整合）・`make test`（コアのテスト）・`make build-tests` と `make test-app`（アプリのテストのビルドと、シミュレータでの実行）・`make test-ui`（画面を操作する UI テスト。初回の案内・記録と取り消し・チャットの操作・カレンダー・月のまとめ・設定・レシート・アクセシビリティの検査・大きな文字などを、Debug のビルドの UI テスト用の状態で押して確かめる）・`make test-app-ios26`（アプリのテストを iOS 26.2 のシミュレータでも。iOS 26 の SwiftData などの動作の違いを確かめる。ランタイムが無ければ `scripts/prepare-simulator.sh` で入れる）・`make check-version` と、署名なしの `make archive`（提出物と同じ Release・実機向けの組み立てを、マージ前に一度通す。バージョン・ビルド番号・アイコンがアプリの Info.plist に入っているかと、社内テスト用の診断画面と撮影用のデモが入っていないかも見る） |
+| 自動（release.yml / upload） | タグの確認（連番・版・CHANGELOG・main の履歴）、承認済みの版ならスキップ、アーカイブ（開発用の証明書で署名）、エンタイトルメントの照合（送らずに書き出す。いまは抜けていても警告だけ）、クラウド署名、App Store Connect へのアップロード |
 | 自動（release.yml / submit） | 処理待ち、バージョンの用意、リリースノート、**審査への提出** |
-| 自動（tag-release.yml） | 配信を検知し、配信されたビルドを作ったコミットにタグと GitHub Release を作成（最初のリリースまでは無効にしてあり、初めて main へマージするときに人が有効に戻す） |
-| 人 | バージョンを上げる、CHANGELOG を書く、App Store Connect の Web でしかできない設定、リジェクトの対応 |
+| 自動（tag-release.yml） | 配信を検知し、その版のタグの GitHub Release を作成（最初のリリースまでは無効にしてあり、最初のタグを打つときに人が有効に戻す） |
+| 人 | バージョンを上げる、CHANGELOG を書く、`make tag` でタグを打つ、App Store Connect の Web でしかできない設定、リジェクトの対応 |
 | 人（リリースの前と、AI の指示文などを変えたとき）→ `make test-ai` | 本物の端末内 AI の答え方のテスト（読み取り・カテゴリ・チャットの操作・質問）を、Apple Intelligence をオンにした Mac のシミュレータで動かす。CI のランナーでは Apple Intelligence を使えないので、build.yml と `make ci` には入っていない |
 | 人（任意）→ release.yml の `mode=testflight` | main へマージする前の develop のビルドを、診断画面入りで TestFlight の社内テスト専用に送る（審査には出ない。下の「[TestFlight で実機に入れる（社内テスト）](#testflight-で実機に入れる社内テスト)」） |
 
-タグを最後に打つのは、リジェクトされた場合に「タグはあるのに世に出ていない」版を
-残さないため。release.yml はタグの有無で「配信済みか」を判定しているので、先に打つと
-リジェクト後の出し直しもスキップされてしまう。
+### 版・ビルド番号・タグの決まり
+
+| もの | 例 | いつ変わるか | 誰が |
+|---|---|---|---|
+| 版（`MARKETING_VERSION`） | `1.2.0` | 審査に出すたび。修正だけなら `1.2.1`、機能を足したら `1.3.0`、大きな変更なら `2.0.0` | 人 |
+| ビルド番号（`CFBundleVersion`） | `1201` | release.yml を走らせるたび（TestFlight も審査も）。版が変わっても戻さない | 自動 |
+| タグ | `v1.2.0` | 審査に出すとき。版と同じ番号で 1 回だけ打ち、後から動かさない | 人（`make tag`） |
+| GitHub Release | `v1.2.0` | 配信が始まったとき | 自動 |
+
+- **タグは「審査に出した版」、GitHub Release は「世に出た版」の印。** リジェクトされて出なかった版は、タグだけが残る。
+- **タグは連番。** 直前のタグが `v1.2.3` なら、次は `v1.2.4`・`v1.3.0`・`v2.0.0` のどれか。飛ばしたり戻したりすると、
+  `make tag` も release.yml も止まる。
+- **develop のテスト（TestFlight）では、版もタグも変えない。** 変わるのはビルド番号だけ。テスト用のタグ（`-beta.1` など）は作らない。
+- **審査に出したら、配信を待たずに develop の版を次へ上げる。** 承認された版には、TestFlight 用のビルドも送れなくなるため。
 
 ### ブランチ運用
 
-- **`main`** はリリース済みの版だけ。**`main` へのマージがリリースの合図になる。**
-  リリースするつもりのない変更を main へ入れない。
+- **`main`** は審査に出す版だけ。**リリースの合図は、main に打つタグ `v<version>`。** main へのマージだけでは
+  何も走らない。それでも、タグは main の先頭に打つので、リリースするつもりのない変更を main へ入れない。
 - **`develop`** は統合ブランチ。直接コミットせず、作業ブランチからの PR でだけ変える。
 - 作業ブランチは `develop` から切る（`feature/…`、`fix/…`、`docs/…`、`chore/…`）。
   コミットは Conventional Commits（`CLAUDE.md`）。
@@ -73,32 +87,34 @@ PR: develop → main ─ マージ ─▶ release.yml
 
 ### 二重に出さないための歯止め
 
-- `main` のバージョンに対応するタグ（`v<MARKETING_VERSION>`）が既にあれば、release.yml は
-  何もしない。リリース後にドキュメント修正だけを main へ入れても、二重アップロードは起きない。
-- タグがまだ無くても、その版が App Store Connect で承認済み以降（配信待ち・配信中など）なら、
-  release.yml はアップロードせずに notice を出して終わる（`asc.py state --require-open`）。承認から
-  tag-release がタグを打つまでの間（最大 3 時間。`ASC_RELEASE_TYPE=MANUAL` なら配信を押すまで）に
-  版を上げずにマージしても、赤で落ちない。
+- release.yml が自動で走るのは、`vX.Y.Z` の形のタグの push だけ。main や develop への push では走らない。
+- `make tag` も release.yml も、同じ `scripts/version.sh` で、タグが連番か、`MARKETING_VERSION` と CHANGELOG の先頭の
+  見出しと合っているか、main の履歴にあるコミットかを確かめる。手で打ったタグも、アーカイブの前に止まる。
+- 同じ版のタグが既にあれば、`make tag` は打たない。タグは打ち直さない（下の「[6. ブランチと保護ルール](#6-ブランチと保護ルール)」の
+  Ruleset でも、タグの付け替えと削除を止める）。
+- その版が App Store Connect で承認済み以降（配信待ち・配信中など）なら、release.yml はアップロードせずに notice を
+  出して終わる（`asc.py state --require-open`）。承認のあとで同じタグの実行をやり直しても、赤で落ちない。
 - 同じバージョンが App Store Connect で既に配信中なら、submit ジョブは
   「MARKETING_VERSION を上げてください」と言って止まる。
 - 同じバージョンが審査待ち・審査中なら、submit ジョブはビルドを差し替えずに止まる
   （アップロードしたビルドは TestFlight に残るだけ）。
-- 前の版が審査中・配信待ちのまま次の版を main へ入れると、submit ジョブは新しい版を作らずに、
+- 前の版が審査中・配信待ちのまま次の版のタグを打つと、submit ジョブは新しい版を作らずに、
   前の版が片づいてから再実行するよう案内して止まる（App Store Connect は進行中の版を 1 つしか
-  持てない）。前の版のタグと Release は、配信が始まれば tag-release.yml が付ける。
-- tag-release.yml はタグと GitHub Release が既にあれば即座に終わる。タグだけがあって Release が
-  無い（前回の実行が Release の作成で落ちた）ときは、配信状況を見直さずに Release だけを作る。
-- release.yml は同時に 1 つしか走らない（`concurrency`）。続けてマージしても、前の
+  持てない）。前の版の Release は、配信が始まれば tag-release.yml が作る。
+- tag-release.yml は、main の版の GitHub Release が既にあれば即座に終わる。タグがあっても、App Store Connect で
+  配信が始まるまでは Release を作らない（タグは審査に出した時点であるので）。
+- release.yml は同時に 1 つしか走らない（`concurrency`）。続けて走らせても、前の
   アップロードを途中で打ち切らない。待っている実行が、後から来た実行（手動実行など）に
   置き換えられて取り消されることもない（`queue: max`）。
-- 審査に出す（submit ジョブ）のは main の実行だけ（job の `if` で `github.ref == refs/heads/main` を明示）。
-  App Store へ出せる形で送る `mode=submit` / `mode=upload` を main 以外から走らせると、upload ジョブの最初で止まる。
+- 審査に出す（submit ジョブ）のは版のタグの実行だけ（job の `if` で `github.ref` が `refs/tags/v` で始まることを明示）。
+  手動実行の `mode=submit` はタグから、`mode=upload`（審査に出せる形でアップロードだけする）は main からでなければ、
+  upload ジョブの最初で止まる。
   develop から送れるのは `mode=testflight` の社内テスト専用のビルド（`testFlightInternalTestingOnly`）だけで、
   Apple が審査にも外部テストにも出させない。
-- `mode=testflight` は、タグ（`v<version>`）があってもスキップしない（何度送ってもよい。ビルド番号は実行ごとに増える）。
-  ただし配信済み（タグあり）や承認済みの版には Apple が新しいビルドを受け付けないので、アーカイブの前に止まり、
-  版を上げるよう案内する。
-- 診断画面（社内テスト用）は `INTERNAL_BUILD=YES` のアーカイブ（`mode=testflight`）にだけ入る。main への push と
+- `mode=testflight` は同じ版で何度送ってもよい（ビルド番号は実行ごとに増える）。ただし、もう審査に出した版（タグあり）では、
+  アーカイブの前に止まり、版を上げるよう案内する（承認された版には Apple が新しいビルドを受け付けず、承認はいつ来るか
+  分からないため）。`mode=upload` も同じ。
+- 診断画面（社内テスト用）は `INTERNAL_BUILD=YES` のアーカイブ（`mode=testflight`）にだけ入る。タグの push と
   `mode=submit` / `upload` / `export` は `INTERNAL_BUILD=NO` で作り、release.mk ができたアプリの中身を見て、
   診断画面が入っていれば止める（アーカイブの直後と、書き出し・アップロードの前）。
 - App Store のスクリーンショットを撮るための撮影用のデモ（`SaifuLog/ScreenshotDemo/`）は DEBUG のビルドだけに入る。release.mk は、
@@ -152,21 +168,24 @@ App Store Connect → **ユーザとアクセス** → **統合**（Integrations
 ### 3. Environment（`release`）の Secrets に入れる
 
 リポジトリ Secrets ではなく **Environment Secrets** に置く。App Store へ提出できる
-鍵なので、読める範囲を保護ルールの掛かったブランチ（main と develop）のコードだけに絞るため。
+鍵なので、読める範囲を保護ルールの掛かったブランチ（main と develop）と版のタグ（`v*`）のコードだけに絞るため。
 
 1. Settings → **Environments** → New environment → 名前は `release`
-2. **Deployment branches and tags** を `Selected branches and tags` にし、`main` と `develop`
-   だけを許可する（Add deployment branch or tag rule で 1 つずつ足す）。これでほかのブランチからは鍵が解決されず、
-   workflow_dispatch でも走らせられない
+2. **Deployment branches and tags** を `Selected branches and tags` にし、ブランチの `main` と `develop`、
+   タグの `v*` だけを許可する（Add deployment branch or tag rule で 1 つずつ足す。タグは Ref type を **Tag** にする）。
+   これでほかのブランチやタグからは鍵が解決されず、workflow_dispatch でも走らせられない
+   - `v*` のタグは、審査に出す実行（タグの push）のために足す。**足さないと、`make tag` を打っても Environment の保護ルールで
+     ジョブが始まらない。** 先に下の「[版のタグの保護](#版のタグの保護)」を入れてから足す。タグは作業ブランチのコミットにも打てるので、
+     `v*` を足すと、リポジトリに書き込める人は誰でも、保護ルールを通っていないコードで Admin の鍵を読めるようになるため
+     （release.yml の「main の履歴にあるか」の確認は、そのタグのコミットにある release.yml が行うので、書き換えられる）
    - `develop` は、develop のビルドを TestFlight で試す `mode=testflight` のために足す（「[TestFlight で実機に入れる（社内テスト）](#testflight-で実機に入れる社内テスト)」）。
-     足さなければ、develop からの手動実行は Environment の保護ルールで始まらない（main へのリリースには影響しない）
-   - develop を足すと、審査に出すのを main に限っているのは Environment の設定ではなく、ワークフローの条件になる。
-     submit ジョブは `github.ref == refs/heads/main` のときしか走らず、App Store へ出せる形で送る `mode=submit` /
-     `mode=upload` も main 以外からは upload ジョブの最初で止まる。develop から送れる社内テスト専用のビルドは、Apple が
+     足さなければ、develop からの手動実行は Environment の保護ルールで始まらない（タグでのリリースには影響しない）
+   - 審査に出すのを版のタグに限っているのは Environment の設定ではなく、ワークフローの条件になる。
+     submit ジョブは `github.ref` が版のタグのときしか走らず、App Store へ出せる形で送る `mode=submit` /
+     `mode=upload` も、それぞれタグと main 以外からは upload ジョブの最初で止まる。develop から送れる社内テスト専用のビルドは、Apple が
      審査にも外部テストにも出させない
    - ただし、これらの条件は走らせるブランチ側の `release.yml` に書かれている。develop に入った PR でこの条件を外せば、
-     develop から Admin の鍵で審査に出せる。main だけを許していたときは Environment の設定そのものが main に絞っていたが、
-     いまそれを防いでいるのは develop の Ruleset（直接 push できない、PR と `build` が必須）だけ。承認数は 0 なので
+     develop から Admin の鍵で審査に出せる。それを防いでいるのは develop の Ruleset（直接 push できない、PR と `build` が必須）だけ。承認数は 0 なので
      （「6. ブランチと保護ルール」）、人の目を通ることまでは保証しない。`.github/workflows/` を変える PR は、develop へ
      マージする前に差分を自分で見る
    - 作業ブランチ（`feature/*` など）は足さない。保護ルールの無いブランチから Admin 権限の鍵を読めるようになるため。
@@ -174,7 +193,7 @@ App Store Connect → **ユーザとアクセス** → **統合**（Integrations
 3. **Environment secrets** → Add secret で下の表を登録する
 
 **Required reviewers は付けないこと。** `tag-release.yml` は 3 時間おきの cron で
-動き、その大半は「タグと Release が既にある」で即座に終わる。承認を必須にすると、その
+動き、その大半は「Release が既にある」で即座に終わる。承認を必須にすると、その
 すべてが承認待ちで止まる。
 
 | Secret 名 | 中身 |
@@ -200,13 +219,12 @@ Environment が解決される前に評価される。Environment 側に置く�
 
 | 変数名 | 既定 | 効果 |
 |---|---|---|
-| `ASC_AUTO_SUBMIT` | （未設定 = 提出する） | `false` にすると、main へのマージではアップロードだけして審査に出さない。手動実行で `mode=submit` を選んだときは、この値に関係なく提出する |
+| `ASC_AUTO_SUBMIT` | （未設定 = 提出する） | `false` にすると、タグの push ではアップロードだけして審査に出さない。手動実行で、タグを選んで `mode=submit` を走らせたときは、この値に関係なく提出する |
 | `ASC_RELEASE_TYPE` | `AFTER_APPROVAL` | `MANUAL` にすると、審査を通っても自分で配信開始を押すまで公開されない |
-| `BUILD_NUMBER_OFFSET` | `0` | ビルド番号の底上げ。0 以上の整数で、先頭に 0 を付けない（`010` はシェルが 8 進数として読むので、release.yml と tag-release.yml が止める）。下の「[ビルド番号の決め方](#ビルド番号の決め方)」 |
 
 `ASC_RELEASE_TYPE=MANUAL` にした場合、審査通過後に App Store Connect で
 「このバージョンをリリース」を押すまで配信は始まらない。tag-release.yml は
-配信が始まるまでタグを打たないので、押し忘れるとタグも付かない。
+配信が始まるまで GitHub Release を作らないので、押し忘れると Release もできない。
 
 ### 5. App Store Connect（Web）でしかできない初回設定
 
@@ -257,10 +275,9 @@ git push -u origin develop
 無い。そこで、上のとおり develop の定義が App Store Connect の鍵を持って 3 時間おきに動くのを、最初のリリースまでは止めておく。無効の間は cron で
 動かず、手動実行（Run workflow）もできない（GitHub は無効にしたワークフローを手動でも走らせない）。
 
-- **初めて main へマージするときに有効に戻す**（Actions → tag-release → **Enable workflow**。「[初回リリース（0.1.0）の進め方](#初回リリース010の進め方)」の 2）。
-  戻し忘れると、審査を通って配信が始まっても、タグ `v<version>` と GitHub Release が作られない
-- 戻し忘れたまま配信が始まったときは、有効に戻してから Actions → tag-release → Run workflow で手動実行する（`sha` は空でよい。
-  配信されたビルドから、タグを打つコミットを割り出す）
+- **最初のタグを打つときに有効に戻す**（Actions → tag-release → **Enable workflow**。「[初回リリース（0.1.0）の進め方](#初回リリース010の進め方)」の 7）。
+  戻し忘れると、審査を通って配信が始まっても、GitHub Release が作られない
+- 戻し忘れたまま配信が始まったときは、有効に戻してから Actions → tag-release → Run workflow で手動実行する
 - 有効に戻したかは、Actions → tag-release を開いて Enable workflow のボタンが出ていないことで確かめる。`gh workflow list --all` でも、
   状態が `active`（無効なら `disabled_manually`）と出る
 
@@ -290,6 +307,19 @@ New ruleset → New branch ruleset）。**main 用と develop 用の 2 つに分
   **Allow squash merging**（作業ブランチ → develop に使う）を有効にしておく。どちらかを切ると、
   Ruleset で許していても選べなくなる。
 
+#### 版のタグの保護
+
+版のタグ（`v*`）は、push すると審査まで自動で進み、Environment `release` の鍵も読める。ブランチと同じく Ruleset で守る
+（New ruleset → **New tag ruleset**）。Bypass list は Ruleset ごとに効くので、**2 つに分ける。** 1 つにまとめると、
+タグを打てる人は付け替えと削除もできてしまうため。
+
+| 設定 | `version-tags` | `version-tags-create` | 理由 |
+|---|---|---|---|
+| Enforcement status | Active | Active | |
+| Target tags | Include by pattern → `v*` | Include by pattern → `v*` | |
+| Rules | **Restrict updates**・**Restrict deletions**・Block force pushes | **Restrict creations** | 出した版の印を後から動かさない／審査に出せるのを所有者だけにする |
+| Bypass list | 空 | **Repository admin**（Always allow） | 付け替えと削除には抜け道を作らない／`make tag` は所有者の手元から打つ |
+
 ### 7. リポジトリのセキュリティの設定
 
 | 設定 | 場所 | 理由 |
@@ -315,7 +345,7 @@ App Store Connect に登録してあるが、**すべての機能を無料にし
 
 ## 毎回のリリース手順
 
-人がやるのは 2 つだけ。
+人がやるのは 4 つ。
 
 1. **develop で仕上げる**（作業ブランチ → PR で）
    - `Config/Base.xcconfig` の `MARKETING_VERSION` を上げる。
@@ -335,26 +365,35 @@ App Store Connect に登録してあるが、**すべての機能を無料にし
    - 実機での確認は、手元の Xcode から入れるか、develop を `mode=testflight` で TestFlight の社内テストへ送って行う
      （下の「[TestFlight で実機に入れる（社内テスト）](#testflight-で実機に入れる社内テスト)」）
 2. **PR: develop → main を作り、build が通ったら「Create a merge commit」でマージする**
-   （main の Ruleset は merge しか許さないので、ほかの方法は選べない）
+   （main の Ruleset は merge しか許さないので、ほかの方法は選べない）。ここではまだ何も走らない
+3. **`make tag` でタグを打つ。** main の先頭に `v<MARKETING_VERSION>` を打って push し、審査への提出まで進める。
+   手元でどのブランチにいてもよい（見るのは origin の main）
+   - 先に `make check-tag` で、打つタグとコミット、連番か、版と CHANGELOG が合っているかだけを確かめられる（何も打たない）
+   - `make tag` は打つ前に、版を入力させて確かめる。タグは打ち直さないので、ここが最後の確認になる
+   - 前の版が審査中・配信待ちのうちは打たない（App Store Connect は進行中の版を 1 つしか持てない）
+4. **develop の版を次へ上げる。** 作業ブランチで `MARKETING_VERSION` を次の版にし、`CHANGELOG.md` に
+   `## [X.Y.Z] - 未リリース` の見出しを足して develop へ入れる。配信を待たずにすぐ行う。次に何を出すか決まっていなければ
+   `1.3.0` のようにマイナーを上げておき、修正だけになったら、出す前に `1.2.1` へ直せばよい
 
 あとは待つ。目安は、アップロードまで 15〜30 分、App Store Connect の処理に 10 分〜1 時間、
 審査は多くが 1 日以内（混んでいると数日）。審査に通れば配信が始まり、3 時間以内に tag-release.yml が
-配信されたビルドを作ったコミットに `v<version>` のタグと GitHub Release を作る。
+`v<version>` の GitHub Release を作る。
+
+**タグの実行では、テストをやり直さない。** main へ入るものは PR の `build`（必須チェック）を通っていて、同じ中身の
+テストに macOS ランナーをもう 1 時間使わないため。タグの実行が確かめるのは、タグと版の整合、アーカイブの中身、エンタイトルメント。
 
 ### 初回リリース（0.1.0）の進め方
 
 初回だけは、署名の経路と Web の設定がまだ一度も通っていないので、段階を分ける。
 
-1. 「一度だけの準備」の 1〜4、6、7 を済ませる。**リポジトリ変数 `ASC_AUTO_SUBMIT` を
-   `false` にしておく**（最初のマージではアップロードだけにする）
+1. 「一度だけの準備」の 1〜4、6、7 を済ませる。版のタグの Ruleset と、Environment `release` に許すタグ `v*` も
+   ここで入れる
    - アプリアイコン（財布のライト・ダーク・色付きの 3 枚。1024 × 1024 の PNG）が
      `AppIcon.appiconset` に入っていることを確かめる。App Store Connect はアイコンの無いビルドを
      受け付けない。消えていれば build.yml の `make archive` が止める
      （下の「[アプリアイコン](#アプリアイコンappiconappiconset)」）
-2. **tag-release を有効に戻してから**、develop → main をマージする。release.yml の upload が走り、ビルドが App Store Connect に届く
-   - マージの直前に Actions → tag-release → **Enable workflow** を押す（最初のリリースまで無効にしてある。「[既定のブランチ](#既定のブランチ)」）。
-     **戻し忘れると、配信が始まってもタグと GitHub Release が作られない。** マージの前に有効にしても、main にリリースの中身が
-     入るまでは何もせずに終わり、入った後も配信中の版が無いうちは何もしない（下の「2〜7 の間も」）ので、先に戻してかまわない
+2. develop → main をマージし、Actions → release → **Run workflow** → Use workflow from: **main**、`mode=upload` で、
+   アップロードだけを試す（審査には出ない）。release.yml の upload が走り、ビルドが App Store Connect に届く
    - アップロードの前の「送る前に書き出して確かめる（送信しない）」で、書き出したアプリに
      エンタイトルメント（データ保護の `default-data-protection`、iCloud のサービスとコンテナ、`aps-environment`）が
      載っているかと、値（`aps-environment` が `production` に替わっているかなど）を照合する。
@@ -370,8 +409,7 @@ App Store Connect に登録してあるが、**すべての機能を無料にし
 3. TestFlight に処理済みのビルドが現れたら、内部テスターとして実機に入れて確かめる
 4. **`PRIVACY.md` を確定させる。** 冒頭の「草案 / Draft」の注記を外し、施行日（Effective date）に
    日付を入れ、最終更新日も揃える。内容が実装と合っているかもここで見直す。作業ブランチ → develop →
-   main とマージする（`ASC_AUTO_SUBMIT` が `false` のままなので、main へのマージではアップロード
-   だけが走る）。`CLAUDE.md` の「ドキュメント」にある `PRIVACY.md` の説明（草案）も一緒に直す。
+   main とマージする（main へのマージだけでは何も走らない）。`CLAUDE.md` の「ドキュメント」にある `PRIVACY.md` の説明（草案）も一緒に直す。
    審査に出すポリシーの URL が「Draft」と書かれたページのままにならないようにするため
 5. 「一度だけの準備」の 5（Web の設定）を済ませる（8 の前に登録した App 内課金は審査に出さない）。
    入れる文とスクリーンショットは [`app-store/`](app-store/README.md) にある（入れる前に、中身がいまの実装と合っているかを見直し、
@@ -386,39 +424,44 @@ App Store Connect に登録してあるが、**すべての機能を無料にし
      `OK: SaifuLog/SaifuLog.entitlements のキーはすべて載っています` と `OK: エンタイトルメントの値はすべて期待どおりです。` が
      出ることを確かめる（こちらの照合は、抜けていれば止まる）
    - 通ったら、「[照合を止める扱いに戻す](#照合を止める扱いに戻す所有者が確かめてから)」の 3 の PR
-     （`RELEASE_ENTITLEMENTS_CHECK=warn` を外す）を develop → main とマージする（`ASC_AUTO_SUBMIT` が `false`
-     なので、アップロードだけが走る）。7 の `mode=submit` はアーカイブからやり直すので、こうしておけば、その実行で
-     抜けたときにアップロードの前に止まる
+     （`RELEASE_ENTITLEMENTS_CHECK=warn` を外す）を develop → main とマージする。7 のタグの実行はアーカイブから
+     やり直すので、こうしておけば、その実行で抜けたときにアップロードの前に止まる
    - エンタイトルメントの照合の警告（run の Annotations）が出たビルドは審査に出さない。原因を直して送り直し、
-     照合が通ってから出す。7 で Web からビルドを選ぶときは、そのビルドを送った run の「送る前に書き出して確かめる
-     （送信しない）」に `OK: …` の行があるものを選ぶ
-7. 審査に出す。**`mode=submit` で出す。**
-   - Actions → release → Run workflow → `mode=submit`（アーカイブからやり直し、
-     新しいビルド番号で送って提出する）。初回の版は App Store Connect が自動で作る
-     「1.0（提出準備中）」で、submit ジョブがこれを `0.1.0`（`MARKETING_VERSION`）に書き換えて使う
-   - App Store Connect の Web から出すときは、**先にバージョン番号を 1.0 から 0.1.0
-     （`MARKETING_VERSION` と同じ値）に書き換えてから**、ビルドを選んで「審査に提出」を押す。
-     1.0 のままだと 0.1.0 のビルドを選べないか、1.0 として配信されてしまう。後者だと tag-release.yml が
-     版の食い違い（1.0 と 0.1.0）で赤く止まり、タグと Release が作られない
-8. `ASC_AUTO_SUBMIT` を消す（以降はマージで審査まで進む）
+     照合が通ってから出す
+7. **tag-release を有効に戻してから、`make tag` で `v0.1.0` を打って審査に出す。**
+   - 先に Actions → tag-release → **Enable workflow** を押す（最初のリリースまで無効にしてある。「[既定のブランチ](#既定のブランチ)」）。
+     **戻し忘れると、配信が始まっても GitHub Release が作られない。** 配信中の版が無いうちは何もせずに終わるので、
+     先に戻してかまわない
+   - `make check-tag` で `v0.1.0` と出ることを確かめてから、`make tag` を打つ。アーカイブからやり直し、新しいビルド番号で
+     送って提出する。初回の版は App Store Connect が自動で作る「1.0（提出準備中）」で、submit ジョブがこれを
+     `0.1.0`（`MARKETING_VERSION`）に書き換えて使う
+   - App Store Connect の Web からは出さない。版番号が 1.0 のまま配信されると、タグ `v0.1.0` と食い違い、
+     tag-release.yml が「配信中の版にタグが無い」で赤く止まる
+8. develop の版を次へ上げる（「毎回のリリース手順」の 4）
 
-2〜7 の間も tag-release.yml は 3 時間おきに走る（2 で有効に戻したので）。App Store Connect に配信中の版がまだ無いので、
+提出の後、tag-release.yml は 3 時間おきに走る（7 で有効に戻したので）。App Store Connect に配信中の版がまだ無いうちは、
 「配信中の版はまだありません」として何もせずに終わる（失敗にはならない）。審査を通って配信が始まったら、3 時間以内に
-タグ `v0.1.0` と GitHub Release ができていることを確かめる（できていなければ、tag-release が有効になっているかを見る）。
+`v0.1.0` の GitHub Release ができていることを確かめる（できていなければ、tag-release が有効になっているかを見る）。
 
 初回の版には「このバージョンでの変更点」の欄が無い。submit ジョブはリリースノートを
 入れられずに警告を出すが、そのまま提出へ進む（失敗ではない）。
 
 ### リジェクトされたら
 
-自動では何も起きない（`REJECTED` などの状態で止まり、tag-release.yml は
-タグを打たない）。
+自動では何も起きない（`REJECTED` などの状態で止まる。タグ `v<version>` は残り、GitHub Release は作られない）。
 
-- **アプリを直す必要があるとき:** パッチバージョンを上げて develop → main をやり直すのが
-  素直。submit ジョブはリジェクトされた版の入れ物を使い回して出し直そうとするが、この経路は
-  まだ一度も通していない。失敗したら App Store Connect の Web から提出する。
-- **メタデータだけのとき、または返答で解決したとき:** App Store Connect の Web で直して
-  出し直す。配信が始まれば tag-release.yml がタグを打つので、こちらで何かする必要はない。
+- **アプリを直す必要があるとき:** パッチの版を上げて、新しいタグで出し直す（`v1.2.0` が通らなければ `v1.2.1`）。
+  `v1.2.0` のタグは動かさない。
+  1. **main から**作業ブランチを切る（`fix/…`）。develop にはもう次の版の変更が入っていることがあるので、このときだけは
+     develop からではなく main から切る
+  2. 直して、`MARKETING_VERSION` と CHANGELOG の先頭の見出しを `1.2.1` にし（`1.2.0` の節は世に出ていないので、見出しを書き換える）、
+     main への PR を「Create a merge commit」でマージする
+  3. `make tag` を打つ。submit ジョブは、リジェクトされた版の入れ物の番号を `1.2.1` に書き換えて使い回す
+  4. main を develop へ取り込む PR を作る。版と CHANGELOG の衝突は、develop の次の版（`1.3.0`）を先頭に残して解く
+
+  この経路はまだ一度も通していない。submit ジョブで失敗したら、App Store Connect の Web から、版番号を `1.2.1` にして提出する。
+- **メタデータだけのとき、または返答で解決したとき:** App Store Connect の Web で直して出し直す。版もタグも変えない。
+  配信が始まれば tag-release.yml が GitHub Release を作るので、こちらで何かする必要はない。
 
 ### うまくいかないとき
 
@@ -432,9 +475,12 @@ App Store Connect に登録してあるが、**すべての機能を無料にし
 | `証明書のチーム（…）が Config/Base.xcconfig の DEVELOPMENT_TEAM（…）と違います` | 別のチームの証明書を書き出した。`NL9ZXK2SGR` のチームの Apple Development の証明書にする |
 | `Apple Development の証明書の期限が切れています`（30 日前からは期限が近いという警告） | 期限は 1 年。「[年に一度の更新](#年に一度の更新)」 |
 | アーカイブで `Your team has no devices from which to generate a provisioning profile` | チームに端末が 1 台も登録されていない。開発用のプロファイルは登録端末が無いと作れない。「一度だけの準備」の 1 |
-| ジョブが始まらずに Environment の保護ルールで止まる | Environment `release` の配備ブランチ（`main` と `develop`）以外から手動実行した（意図どおり）。develop からの `mode=testflight` で止まるなら、配備ブランチに `develop` を足していない（「一度だけの準備」の 3） |
-| `mode=submit は main からだけ走らせられます`（`mode=upload` も同じ） | develop などから、App Store へ出せる形で送る mode を選んだ。develop のビルドを実機で試すなら `mode=testflight` にする |
-| `v<version> は配信済み（タグあり）で、Apple はこの版の新しいビルドを TestFlight にも受け付けません`（承認済みのときも同じ） | 承認された版は閉じ、TestFlight 用のビルドも送れない。作業ブランチで `MARKETING_VERSION` と CHANGELOG の先頭の見出しを次の版に上げて develop へ入れてから、`mode=testflight` を走らせ直す |
+| ジョブが始まらずに Environment の保護ルールで止まる | Environment `release` で許したもの（`main`・`develop`・タグの `v*`）以外から走らせた（意図どおり）。`make tag` の後で止まるならタグの `v*` を、develop からの `mode=testflight` で止まるなら `develop` を足していない（「一度だけの準備」の 3）。足してから **Re-run all jobs** で走らせ直す（タグは打ち直さない） |
+| `mode=submit は版のタグ（…）からだけ走らせられます` / `mode=upload は main からだけ走らせられます` | App Store へ出せる形で送る mode を、ほかの場所から選んだ。審査に出すなら `make tag`、develop のビルドを実機で試すなら `mode=testflight` にする |
+| `v… は連番になっていません` | 直前のタグの次の番号になっていない。出てきた候補のどれかに `MARKETING_VERSION` と CHANGELOG の先頭の見出しを直し、main へ入れてから `make tag` を打つ |
+| `v… は提出済み（タグあり）です` | 版を上げずに `make tag` を打った。提出の途中で落ちただけなら、タグは打ち直さず、release の実行を **Re-run failed jobs** で再実行する。中身を変えて出すなら、次の版に上げる |
+| タグを打った後の release が、コードやワークフローを直さないと通らない形で落ちた | そのタグでは直しを届けられない（走るのはタグのコミットの中身）。直してパッチの版を上げ、新しいタグを打つ。設定（Secrets・Bundle ID など）だけの問題なら、直してから **Re-run failed jobs** で再実行する |
+| `v<version> はもう審査に出した版（タグあり）です`（`mode=testflight` / `mode=upload`） | 審査に出した版では、もう試さない（承認されると、TestFlight 用のビルドも送れなくなる）。作業ブランチで `MARKETING_VERSION` と CHANGELOG の先頭の見出しを次の版に上げて develop へ入れてから、走らせ直す |
 | `このアーカイブのアプリには診断画面（社内テスト用）が入っています` | `INTERNAL_BUILD=NO`（App Store へ出すビルド）のアーカイブに診断画面が入った。`INTERNAL_DIAGNOSTICS` を `project.yml` や `Config/*.xcconfig` で足していないか、診断画面のコードが `#if DEBUG \|\| INTERNAL_DIAGNOSTICS` の外に出ていないかを確かめる |
 | `INTERNAL_BUILD=YES ですが、アーカイブのアプリに診断画面の印（…）が見つかりません` | `mode=testflight` のアーカイブに診断画面が入らなかった。`project.yml` の `SAIFULOG_INTERNAL_BUILD` から `SWIFT_ACTIVE_COMPILATION_CONDITIONS` への組み立てと、`SaifuLog/Diagnostics/DiagnosticsReport.swift` の `buildMarker` が `release.mk` の `RELEASE_INTERNAL_MARKER` と同じ値かを確かめる |
 | `このアーカイブのアプリには撮影用のデモ（DEBUG のビルドだけの仕組み）が入っています` | Release のアーカイブに撮影用のデモが入った。`SaifuLog/ScreenshotDemo/` と、それを呼ぶ場所（`SaifuLogApp`・`AppRootView`・`HomeView`・`MonthlyReportView`）と、同じく DEBUG のビルドだけの UI テストの状態（`SaifuLog/UITestMode/`）が `#if DEBUG` の外に出ていないか、Release の構成に `DEBUG` の条件を足していないかを確かめる |
@@ -444,21 +490,20 @@ App Store Connect に登録してあるが、**すべての機能を無料にし
 | export でプロファイルが作れない（アプリ ID が無い） | Bundle ID `com.iam74k4.SaifuLog` が未登録。「一度だけの準備」の 1 |
 | アーカイブか export で、プロファイルに `com.apple.developer.default-data-protection` が無いと言われる | Bundle ID の設定で Data Protection（Complete Protection）がオンになっていない。「一度だけの準備」の 1 |
 | 「送る前に書き出して確かめる」に `書き出したアプリに、… のエンタイトルメントが載っていません` の警告が出る（`mode=export` の実行ではこのエラーで止まる） | アーカイブにエンタイトルメントが焼かれていない。署名なし（`ARCHIVE_SIGNING=NO`）のアーカイブだとこうなる。「アーカイブを作る」が `ARCHIVE_SIGNING=YES` で走ったか、ログの署名の行を確かめる（「[署名ありのアーカイブ](#署名ありのアーカイブ)」）。ふだんのリリースは照合が警告だけなので、そのまま送られ、そのビルドにはエンタイトルメントが載っていない |
-| `v<version> は承認済み（…）で、タグが付くのを待っています` の notice が出て、アップロードがスキップされる | 承認から tag-release がタグを打つまでの間に、版を上げずに main へマージした。その版にはもうビルドを送れないので、何も送らずに終えている（失敗ではない）。待てば tag-release がタグを打つ。急ぐなら Actions → tag-release → Run workflow で手動実行する。マージした変更を出すには、版を上げて develop → main をやり直す |
-| アップロードでビルド番号の重複を言われる | 手元から大きい番号で送った、または release.yml の名前を変えた。`BUILD_NUMBER_OFFSET` で底上げする |
-| `BUILD_NUMBER_OFFSET は 0 以上の整数（先頭に 0 を付けない）にしてください` | リポジトリ変数 `BUILD_NUMBER_OFFSET` に `010` のような値が入っている。先頭の 0 を外す |
+| `v<version> は承認済み（…）です` の notice が出て、アップロードがスキップされる | 承認のあとで、同じ版の実行をやり直した。その版にはもうビルドを送れないので、何も送らずに終えている（失敗ではない）。変更を出すには、版を上げてタグを打つ |
+| アップロードでビルド番号の重複を言われる | 手元で `BUILD_NUMBER` に、いまの時刻の番号より大きい値を渡して送った。版を上げて出し直す（下の「[ビルド番号の決め方](#ビルド番号の決め方)」） |
 | `make upload は BUILD_NUMBER を読みません` | 手元で `make upload BUILD_NUMBER=…` とした。ビルド番号はアーカイブに焼かれている。`make archive BUILD_NUMBER=…` で作り直してから `make upload` する |
 | `make archive` が `アプリにアイコンが入っていません` で止まる／アップロードでアイコンが無い（`CFBundleIconName` や `Missing required icon`）と言われる | `AppIcon.appiconset` に画像が無いか、`Contents.json` の `filename` で参照されていない。1024 × 1024 の PNG を置いて参照する（下の「[アプリアイコン](#アプリアイコンappiconappiconset)」） |
 | アップロードで `Invalid large app icon`（透過・アルファチャンネル）と言われる | 1024 × 1024 の PNG に透過（アルファチャンネル）がある。透過なしで書き出し直す。`sips -g hasAlpha <PNG>` が `no` になればよい |
 | `輸出コンプライアンス（暗号の使用）が未回答です` | Info.plist に `ITSAppUsesNonExemptEncryption` が入っていない。`project.yml` を直すか、TestFlight でそのビルドに回答してから submit ジョブを再実行する |
 | `秒待ちましたが処理が終わりませんでした` | App Store Connect の処理が遅い。処理が終わったのを確かめてから、失敗した submit ジョブだけを **Re-run failed jobs** で再実行する（アップロードはやり直さない） |
-| `... のため、ビルドを差し替えられません` | 審査中の版があるのに、バージョンを上げずに main へマージした。差し替えたいなら Web で審査から取り下げてから再実行、不要ならそのままでよい |
-| `前の版 X が … のため、Y の版を作れません` | 前の版の審査中（または配信待ちの間）に、版を上げて main へマージした。App Store Connect は進行中の版を 1 つしか持てない。前の版の配信が始まるか、リジェクトされる（取り下げる）のを待ってから、失敗した submit ジョブだけを **Re-run failed jobs** で再実行する。アップロードはやり直さなくてよい。前の版のタグと Release は tag-release が付ける |
+| `... のため、ビルドを差し替えられません` | この版がもう審査待ち・審査中なのに、同じタグの実行をやり直した。差し替えたいなら Web で審査から取り下げてから再実行、不要ならそのままでよい |
+| `前の版 X が … のため、Y の版を作れません` | 前の版の審査中（または配信待ちの間）に、次の版のタグを打った。App Store Connect は進行中の版を 1 つしか持てない。前の版の配信が始まるか、リジェクトされる（取り下げる）のを待ってから、失敗した submit ジョブだけを **Re-run failed jobs** で再実行する。アップロードはやり直さなくてよい。前の版の Release は tag-release が作る |
 | 審査への追加で 409 が返り、Apple の理由（`errors[].detail` と `associatedErrors`）が並んで止まる | 提出に必要なものが足りない（スクリーンショット、説明文、サポート URL、年齢制限、App のプライバシーなど）。ログに並んだ理由を App Store Connect の Web で直してから、失敗した submit ジョブを **Re-run failed jobs** で再実行する。この版が既に入れ物に入っていただけのとき（前回の実行が提出の手前で落ちたなど）は、`asc.py` が入れ物の中身を確かめて先へ進むので、止まらない |
 | `既に配信済み ... MARKETING_VERSION を上げてください` | バージョンの上げ忘れ |
-| 配信が始まって 3 時間たっても、タグ `v<version>` も GitHub Release も無い（tag-release の実行も無い） | tag-release が無効のまま（最初のリリースまで無効にしてある）。Actions → tag-release → Enable workflow で有効に戻し、Run workflow で手動実行する（「[既定のブランチ](#既定のブランチ)」）。60 日間動きの無いリポジトリで GitHub が止めたときも同じ（「[cron の注意](#cron-の注意)」） |
-| タグ `v<version>` はあるのに GitHub Release が無い | tag-release.yml がタグの push の後、Release の作成で落ちた。次の実行（3 時間以内。急ぐなら手動実行）で Release だけが作られる。タグは打ち直されない |
-| tag-release が `release.yml の実行を逆算できません` / `実行 #N が見つかりません` / `コミット … の版は …で、v… と合いません` で止まる | 配信されたビルドから、タグを打つコミットを割り出せなかった（手元から送ったビルド、配信待ちの版があるうちに `BUILD_NUMBER_OFFSET` を変えた、App Store Connect の版番号を `MARKETING_VERSION` に揃えずに提出した、など）。配信されたビルドを作ったコミットを確かめ、Actions → tag-release → Run workflow の `sha` にそのコミットを入れて手動実行する（下の「[`tag-release.yml`](#tag-releaseyml)」） |
+| 配信が始まって 3 時間たっても、GitHub Release が無い（tag-release の実行も無い） | tag-release が無効のまま（最初のリリースまで無効にしてある）。Actions → tag-release → Enable workflow で有効に戻し、Run workflow で手動実行する（「[既定のブランチ](#既定のブランチ)」）。60 日間動きの無いリポジトリで GitHub が止めたときも同じ（「[cron の注意](#cron-の注意)」） |
+| タグ `v<version>` はあるのに GitHub Release が無い | まだ配信が始まっていなければ、これがふつう（審査中か、リジェクトされた版）。配信が始まっていれば、次の tag-release の実行（3 時間以内。急ぐなら手動実行）で作られる |
+| tag-release が `配信中の v… にタグがありません` で止まる | `make tag` を通さずに App Store Connect の Web から出したか、Web で版番号を変えて出した。配信されたビルドを作ったコミットを確かめ（ビルド番号から実行番号が分かる。「[ビルド番号の決め方](#ビルド番号の決め方)」）、手で `git tag -a v<version> <コミット>` を打って push する。タグの push で release.yml も走るが、その版は承認済みなので、何も送らずに終わる（版や連番が合わなければ、その前に赤で止まる。どちらも配信には影響しない）。次の tag-release で Release が作られる |
 
 ---
 
@@ -471,9 +516,9 @@ main へマージする前の develop のビルドを、TestFlight で自分の 
 ### 一度だけの準備（TestFlight）
 
 1. 「[一度だけの準備](#一度だけの準備)」の 1〜3・6・7 を済ませる（Bundle ID とアプリレコード、API キー、証明書の Secrets、保護ルール）
-2. **Environment `release` の配備ブランチに `develop` を足す**（所有者の作業）。Settings → Environments → `release` →
+2. **Environment `release` で許すブランチに `develop` を足す**（所有者の作業）。Settings → Environments → `release` →
    Deployment branches and tags → Add deployment branch or tag rule → `develop`。足したあと何で安全を保つか（と、その限界）は「一度だけの準備」の 3。
-   済み（いまの配備ブランチは `main` と `develop`）
+   済み（ブランチは `main` と `develop`。タグの `v*` は「一度だけの準備」の 3 で別に足す）
 3. App Store Connect → アプリ → **TestFlight** → 内部テストの **+** でグループを作り（名前は任意。例: 「所有者」）、
    テスターに自分を足す
    - 内部テスターになれるのは、App Store Connect のチームのユーザ（最大 100 人）。Apple Developer Program の所有者は、そのまま足せる
@@ -503,12 +548,12 @@ main へマージする前の develop のビルドを、TestFlight で自分の 
 
 ### 知っておくこと
 
-- ビルド番号は、main へのマージと同じ release.yml の実行番号から付く（「[ビルド番号の決め方](#ビルド番号の決め方)」）。
+- ビルド番号は、審査に出すビルドと同じく、作ったときの時刻から付く（「[ビルド番号の決め方](#ビルド番号の決め方)」）。
   testflight の実行の分だけ番号が飛ぶが、同じ版の中で重ならず、いつも前より大きい
-- タグ（`v<version>`）があってもスキップしない（同じ版で何度送ってもよい）。ただし配信済みや承認済みの版には、Apple が
-  TestFlight 用のビルドも受け付けない。そのときはアーカイブの前に止まるので、作業ブランチで `MARKETING_VERSION` と
-  CHANGELOG の先頭の見出しを次の版に上げて develop へ入れてから走らせる
-- 社内テスト専用のビルドは、あとから審査や外部テストに回せない。審査に出すビルドは、これまでどおり main へのマージで作る
+- 同じ版で何度送ってもよい。版もタグも変えなくてよい。ただし、もう審査に出した版（タグ `v<version>` あり）では、
+  アーカイブの前に止まる（承認された版には、Apple が TestFlight 用のビルドも受け付けない）。作業ブランチで
+  `MARKETING_VERSION` と CHANGELOG の先頭の見出しを次の版に上げて develop へ入れてから走らせる
+- 社内テスト専用のビルドは、あとから審査や外部テストに回せない。審査に出すビルドは、main に打つタグ（`make tag`）で作り直す
 - TestFlight のビルドは 90 日で期限が切れる
 - TestFlight のビルドの iCloud 同期は、CloudKit の Production の環境を使う。スキーマを Production に出す前は同期できない
   （「[CloudKit のスキーマ](#cloudkit-のスキーマ所有者の作業)」）
@@ -608,7 +653,7 @@ upload ジョブでの流れ:
 
 **Secrets が無いときは止める。** 署名なしに切り替えて続けることはしない。アップロード前の照合がまだ警告だけ
 なので、署名なしに落とすと、データ保護の抜けたビルドが警告 1 つで審査まで進むため。`mode=export` でも同じ
-（署名ありのアーカイブで照合が通るかを確かめるための実行なので）。版が配信済み（タグあり）などでアップロードを
+（署名ありのアーカイブで照合が通るかを確かめるための実行なので）。版が承認済みなどでアップロードを
 スキップする実行では、証明書を取り込まないので止まらない。
 
 公開リポジトリの Actions のログは誰でも読める。release.yml は証明書の名前（`Apple Development: 氏名 (…)`）を
@@ -674,65 +719,61 @@ Apple Development の証明書の期限は 1 年。期限は「署名の証明�
 ### ビルド番号の決め方
 
 `CFBundleVersion` は「同じ版の中で、前に送ったものより必ず大きい」ことが求められる。
-release.yml は実行番号から機械的に付ける。
+release.yml は、作ったときの時刻から機械的に付ける。
 
 ```
-BUILD_NUMBER = BUILD_NUMBER_OFFSET + run_number × 100 + run_attempt
+BUILD_NUMBER = 1970 年からの分（./scripts/version.sh build-number。例: 29972745）
 ```
 
-`run_number` は release.yml の実行ごとに増えて戻らず、失敗したジョブの再実行では
-`run_attempt` だけが増える。これでリジェクト後の出し直しや再実行でも番号がぶつからない。
-release.yml の名前を変える（`run_number` が 1 に戻る）か、手元から大きい番号で送ったときは、
-リポジトリ変数 `BUILD_NUMBER_OFFSET` にそれより大きい値を入れる。
-
-`mode=testflight` の実行も同じ式で番号を付ける。TestFlight 用に別のワークフローを作らないのは、社内テスト用の
-ビルドも App Store へ出すビルドと同じ版の中で番号の重複を許されず、別のワークフローにすると `run_number` が 1 から
-別々に数えられて番号がぶつかるため。同じ release.yml の実行番号を分け合えば、mode にかかわらず番号は実行ごとに
-必ず増える。
-
-tag-release.yml は、この式を逆にたどって、配信されたビルドを作った release.yml の実行（とその
-コミット）を見つける。式を変えるときは tag-release.yml も一緒に直す。配信待ちの版があるうちに
-`BUILD_NUMBER_OFFSET` を変えると逆算がずれる（tag-release は版が合わずに止まるので、手動実行の
-`sha` でコミットを指定する）。
+人が上げる必要が無く、CI でも手元でも同じ式なので、後から作ったほうが必ず大きい。release.yml は 1 つずつしか
+走らないので、同じ分に 2 つ送ることは無い。リジェクト後の出し直しや再実行、`mode=testflight` でも番号はぶつからない。
+どのコミットのビルドかは、release.yml の実行の画面（ログの「ビルド番号」）で分かる。版を上げても番号は戻さない。
 
 `Config/Base.xcconfig` の `CURRENT_PROJECT_VERSION`（1）は手元のビルド用で、CI では使わない。
-手元から送るときは、`make archive BUILD_NUMBER=<CI より大きい番号>` でアーカイブを作り直してから
+手元から送るときは、`make archive BUILD_NUMBER=$(./scripts/version.sh build-number)` でアーカイブを作り直してから
 `make upload` する。`make upload` は `BUILD_NUMBER` を読まない（アーカイブに焼かれた番号で送る。
-違う値を渡すと止まる）。手元から送ったビルドは release.yml の実行と結びつかないので、それが配信
-されたときは、tag-release を `sha` を指定して手動実行する。
+違う値を渡すと止まる）。手元から審査に出すときも、`make tag` でタグを打っておく（打たないと、配信が始まったときに
+tag-release が「タグがありません」で止まる）。
 
 ### `tag-release.yml`
 
-配信が始まった版に、タグ `v<version>` と GitHub Release で印を付ける。3 時間おきの cron と
-手動実行（Actions → tag-release → Run workflow）で動く。
+配信が始まった版の GitHub Release を作る。3 時間おきの cron と
+手動実行（Actions → tag-release → Run workflow。入力は無い）で動く。
 
 - **見るのは App Store Connect で配信中の版**（`asc.py version-info --live`）。main のバージョン
-  ではない。前の版の審査中に次の版を main へ入れても、前の版が配信されればその版に印が付く。
-  main のバージョンのタグと Release が既にあれば、App Store Connect を見ずに終わる。
-- **タグを打つのは、配信されたビルドを作ったコミット。** main の HEAD ではない。審査中に版を
-  上げずに main へ入れた変更（ドキュメントの修正など）は、配信されたビルドに入っていないため。
-  配信中の版に紐づいたビルド番号から、release.yml の式（上の「ビルド番号の決め方」）を逆にたどって
-  実行番号を出し、その実行の `head_sha` を Actions の API で引く。打つ前に、そのコミットが main の
-  履歴にあること、そのコミットの `Config/Base.xcconfig` の版がタグの版と同じことを確かめる。
-- 逆算できないとき（手元から送ったビルド、配信待ちの版があるうちに `BUILD_NUMBER_OFFSET` を変えた、
-  App Store Connect の版番号が `MARKETING_VERSION` と違う）は、赤で止まってコミットの指定を求める。
-- release.yml の `mode=testflight` の実行も同じ実行番号の系列を使うが、逆算に紛れることはない。逆算するのは配信中の版
-  （`force` なら指定した版）に紐づいたビルドの番号だけで、社内テスト専用のビルドは版に紐づけられない（審査に出せない）。
-  実行番号は mode によらず 1 つの実行に 1 つなので、番号から引いた実行は、配信されたビルドを作った実行そのものになる。
+  ではない。前の版の審査中に次の版を main へ入れても、前の版が配信されればその版の Release ができる。
+  main のバージョンの Release が既にあれば、App Store Connect を見ずに終わる。
+- **タグの有無では、配信されたかどうかを決めない。** タグは審査に出した時点であるため。配信中と分かった版にだけ作る。
+- **タグは打たない。** 配信中の版にタグが無ければ、赤で止まって人に任せる（Web から出したときなど。どのコミットかを
+  機械では決められない）。
+- ファイルの名前は、タグもここで打っていた頃のまま。変えると GitHub は別のワークフローとして扱い、Actions で
+  無効にしてある状態（最初のリリースまで）が引き継がれないため。
 - ジョブは 2 つに分けてある。鍵と書き込みの権限を同じジョブに置くと、そのジョブで動く依存の 1 つが
   乗っ取られただけで、両方を一度に取られるため。
 
 | ジョブ | 持つもの | すること |
 |---|---|---|
-| `check` | Environment `release`（App Store Connect の鍵）、`contents: read`、`actions: read` | 配信状況を調べ、打つ版とコミットを決める。依存（`scripts/requirements.txt`）はここでだけ入れる |
-| `tag` | `contents: write` だけ（鍵も Environment も持たず、pip も実行しない） | タグの push と GitHub Release の作成。本文はタグのコミットの `CHANGELOG.md` の節 |
+| `check` | Environment `release`（App Store Connect の鍵）、`contents: read` | 配信状況を調べ、Release を作る版を決める。依存（`scripts/requirements.txt`）はここでだけ入れる |
+| `publish` | `contents: write` だけ（鍵も Environment も持たず、pip も実行しない） | GitHub Release の作成。本文はタグのコミットの `CHANGELOG.md` の節 |
 
-手動実行の入力:
+### `scripts/version.sh`
 
-| 入力 | 効果 |
+版とビルド番号の決まりを、どのリポジトリでも同じにするスクリプト。`make version`・`make check-version`・`make check-tag`・
+`make tag`、build.yml、release.yml、tag-release.yml が、すべてこれを通る。中身はどのリポジトリでも同じで、原本は
+Tool-AgentConfig の `templates/version.sh`。このリポジトリだけの設定（版のファイルなど）は `scripts/version.conf` に書く。
+
+| 操作 | 何をするか |
 |---|---|
-| `sha` | タグを打つコミット。空なら、配信されたビルドのビルド番号から逆算する。逆算で止まったときに、配信されたビルドを作ったコミットを入れる |
-| `force` | App Store の配信状況を見ずに、main のバージョンのタグを打つ。コミットは `sha` が空なら、その版に紐づいたビルドから逆算する |
+| `show`（`make version`） | 版だけを出す |
+| `files`（`make check-version`） | `MARKETING_VERSION` と CHANGELOG の先頭の見出しが同じ版か確かめる |
+| `build-number` | ビルド番号（1970 年からの分）を出す |
+| `check`（`make check-tag`） | main の先頭にタグを打てるか確かめる。何も打たない |
+| `tag`（`make tag`） | main の先頭に `v<MARKETING_VERSION>` を打って push する。打つ前に版を入力させる（`make tag YES=1` で省く） |
+| `verify <タグ>`（release.yml） | push されたタグでリリースしてよいかを確かめる |
+| `at-tag` | いまのコミットが、その版のタグか確かめる（手元から審査に出すビルドを作る前に使う） |
+
+確かめるのは、タグが `vX.Y.Z` の形か、コミットが main の履歴にあるか、`MARKETING_VERSION` と CHANGELOG の先頭の見出しが
+タグと同じか、直前のタグの次の番号か。直前のタグは、手元ではなく origin にあるもので決める。
 
 ### `scripts/asc.py`
 
@@ -743,7 +784,7 @@ App Store Connect API を叩く小さな道具。4 つの操作だけを持つ�
 | `wait-build` | アップロードしたビルドの処理（`processingState`）が `VALID` になるのを待つ。輸出コンプライアンスが未回答なら止まる |
 | `submit` | バージョンを用意し（無ければ作る。編集中の版があれば番号を書き換えて使う。既にある版の `releaseType` が指定と違えば合わせる）、ビルドを紐づけ、リリースノートを入れ、審査に出す。前の版が審査中・配信待ちなら、新しい版を作らずに案内を出して止まる。審査への追加で 409 が返ったら、Apple の理由（`errors[].detail` と `associatedErrors`）をそのまま出し、この版が本当に提出の入れ物に入っているときだけ先へ進む |
 | `state` | いまそのバージョンがどう扱われているかを表示する。`--require-open` は release.yml が使う（承認済み以降でもうビルドを送れなければ終了コード 2、版がまだ無ければ `NOT_FOUND` と出して 0）。`--require-live` は配信中なら 0、配信前なら 2（版がまだ無い提出前も 2。`NOT_FOUND` と表示する）で、配信を待つ判定に使える（いまのワークフローは使っていない） |
-| `version-info` | `--live`（配信中の版）か `--version X` の版について、`version=`・`state=`・`build=`（紐づいたビルド番号）の行を出す。版が無ければ終了コード 2。tag-release.yml が、タグを打つ版とコミットを決めるのに使う |
+| `version-info` | `--live`（配信中の版）か `--version X` の版について、`version=`・`state=`・`build=`（紐づいたビルド番号）の行を出す。版が無ければ終了コード 2。tag-release.yml が、GitHub Release を作る版を決めるのに使う |
 
 認証は API キーから作る ES256 の JWT（有効期限 15 分。時計のずれに備えて発行時刻を 60 秒前にする）。
 GET が 401 で返ったら、トークンを作り直して 1 回だけやり直す（POST・PATCH はやり直さない）。
@@ -779,12 +820,6 @@ fastlane を持ち込むと metadata ディレクトリ一式をリポジトリ�
 （`--plain` で Markdown の記号を外す）と GitHub Release の本文の両方がこれを使う。
 二か所で別々に書くと食い違うため。
 
-### `scripts/check-version.sh`
-
-`Config/Base.xcconfig` の `MARKETING_VERSION` を読み、CHANGELOG 先頭のバージョン見出しと
-比べる。`--print` で版だけを出す。build.yml、release.yml、tag-release.yml、`make version` が
-すべてこれを通るので、版の読み方は 1 か所しかない。ubuntu のランナーでも動くよう POSIX sh で書いている。
-
 ### ランナーと道具の版
 
 | もの | 値 | 置き場所 |
@@ -816,7 +851,7 @@ actions と Python の依存は Dependabot が月に一度 develop 宛てに PR 
 有効になっているかを確認する（止まっている間は手動実行もできないので、Enable workflow で有効に戻してから走らせる）。
 
 いまは、最初のリリースまで所有者が tag-release を手で無効にしてある（「[既定のブランチ](#既定のブランチ)」）。
-初めて main へマージするときに有効に戻す（「[初回リリース（0.1.0）の進め方](#初回リリース010の進め方)」の 2）。
+最初のタグを打つときに有効に戻す（「[初回リリース（0.1.0）の進め方](#初回リリース010の進め方)」の 7）。
 
 ---
 
@@ -933,16 +968,17 @@ CloudKit は、スキーマに載った項目を後から暗号化フィール�
 
 ## 関連ファイル
 
-- `.github/workflows/release.yml` — main マージでアップロードし、審査に出す（手動実行の `mode=testflight` で、develop のビルドを TestFlight の社内テスト専用に送る）
-- `.github/workflows/tag-release.yml` — 配信を検知してタグと GitHub Release を作る
-- `.github/workflows/build.yml` — PR と push のビルド確認 CI（必須チェック `build`）
+- `.github/workflows/release.yml` — 版のタグ（`v<version>`）の push でアップロードし、審査に出す（手動実行の `mode=testflight` で、develop のビルドを TestFlight の社内テスト専用に送る）
+- `.github/workflows/tag-release.yml` — 配信を検知して GitHub Release を作る
+- `.github/workflows/build.yml` — PR のビルド確認 CI（必須チェック `build`。マージの後の push では走らない）
 - `.github/dependabot.yml` — GitHub Actions と `scripts/` の pip の版上げ PR（develop 宛て）
 - `Makefile` — 開発用のターゲットと `make ci`（build.yml と同じ 9 種類）
 - `scripts/check-strings.py` — String Catalog とコードの文字列の整合を確かめる（`make check-strings`）
 - `scripts/pick-simulator.sh` — アプリのテストと UI テストを動かすシミュレータを選ぶ（`make test-app`・`make test-ui`。版を渡すと `make test-app-ios26`）
 - `scripts/prepare-simulator.sh` — iOS 26 での互換性の確認に使う版のシミュレータを用意する（ランタイムが無ければ入れる。build.yml）
 - `scripts/test-ai.sh` — 本物の端末内 AI の答え方のテストを動かし、飛ばされたら失敗にする（`make test-ai`。CI では動かさない）
-- `release.mk` — `make version` / `check-version` / `archive` / `export-ipa` / `upload`
+- `scripts/version.sh` / `scripts/version.conf` — 版を読む・確かめる、タグを打つ、ビルド番号を出す（全リポジトリ共通の道具と、このリポジトリの設定）
+- `release.mk` — `make version` / `check-version` / `check-tag` / `tag` / `archive` / `export-ipa` / `upload`
 - `project.yml` — エンタイトルメント（データ保護・iCloud・aps-environment）の正。`SaifuLog/SaifuLog.entitlements` はここから生成する。
   ビルドの設定で書けない Info.plist のキー（`UIBackgroundModes`）は `SaifuLog/Info.plist`
 - `Config/ExportOptions.plist` — 書き出しと送信の設定（`mode=testflight` のときは、release.mk が社内テスト専用にした写しを使う）
@@ -955,5 +991,4 @@ CloudKit は、スキーマに載った項目を後から暗号化フィール�
 - `scripts/asc.py` — App Store Connect API を叩く道具
 - `scripts/requirements.in` / `scripts/requirements.txt` — `asc.py` の依存（txt は版とハッシュで固定した生成物）
 - `scripts/changelog-section.sh` — CHANGELOG から該当バージョンの節を取り出す
-- `scripts/check-version.sh` — バージョンを読み、CHANGELOG との一致を確かめる
 - `CHANGELOG.md` — 変更履歴（各節がリリースノートになる）
