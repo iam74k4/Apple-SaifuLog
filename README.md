@@ -187,7 +187,7 @@ Xcode の自動署名が、ご自身のチームにその Bundle ID の App ID �
 
 ## ブランチ運用とリリース
 
-- **`main`** はリリース済みの版だけ、**`develop`** は統合用です。作業は `develop` から
+- **`main`** は審査に出す版だけ、**`develop`** は統合用です。作業は `develop` から
   ブランチを切り、PR でマージします。コミットは Conventional Commits で書きます
   （詳しくは [`CLAUDE.md`](CLAUDE.md)）
 - PR では CI（`build`）が `make build`・`make check-strings`（String Catalog の整合）・`make test`・`make build-tests`・
@@ -195,10 +195,10 @@ Xcode の自動署名が、ご自身のチームにその Bundle ID の App ID �
   `make check-version` と、署名なしの `make archive`（提出物と同じ組み立て）を通します。手元では `make ci` で同じ 9 種類を通せます
 - `develop` → `main` の PR は **merge commit でマージします**（`main` は merge しか受け付けない
   設定です）。squash すると `develop` と履歴が分かれ、次のリリースから毎回衝突するためです
-- **`main` へのマージがリリースの合図です。** App Store Connect へのアップロードと
-  審査への提出が自動で進み、配信が始まると、配信されたビルドを作ったコミットにタグ
-  `v<バージョン>` と GitHub Release が自動で作られます（タグを作る定期実行は最初のリリースまで止めていて、
-  初めて `main` へマージするときに有効に戻します）
+- **`main` に打つタグ `v<バージョン>` がリリースの合図です。** `make tag` で打つと、App Store Connect への
+  アップロードと審査への提出が自動で進み、配信が始まると GitHub Release が自動で作られます（GitHub Release を
+  作る定期実行は最初のリリースまで止めていて、最初のタグを打つときに有効に戻します）。
+  `main` へのマージだけでは何も走りません
 - `main` へ入れる前のビルドは、Actions の release を `develop` から `mode=testflight` で手動実行すると、
   TestFlight の社内テスト専用（審査には出ません）で実機に入れられます。このビルド（と手元の DEBUG のビルド）にだけ、実機での確認に使う
   診断画面が入ります（作者向け。GitHub の Environment の設定が要ります）

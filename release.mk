@@ -2,6 +2,9 @@
 #
 #   make version                       いまの MARKETING_VERSION を表示する
 #   make check-version                 MARKETING_VERSION と CHANGELOG.md の先頭の見出しが一致するか確かめる
+#   make check-tag                     main の先頭にリリースのタグを打てるか確かめるだけ（何も打たない）
+#   make tag                           main の先頭に v<MARKETING_VERSION> を打って push する（App Store の審査に出る）
+#                                      連番か・版と CHANGELOG が合っているかを確かめ、打つ前に聞く。YES=1 で聞かない
 #   make archive [BUILD_NUMBER=123]    Release の .xcarchive を build/ に作る
 #                                      既定は署名あり。ARCHIVE_SIGNING=NO で署名なし（build.yml と make ci）、
 #                                      ARCHIVE_KEYCHAIN=… で署名に使うキーチェーンを指定する（release.yml）
@@ -19,7 +22,7 @@
 # CI が使えないときの逃げ道。流れの全体は docs/release-flow.md を参照。
 #
 # 開発用のターゲット（generate / build / test / clean / open）は Makefile にある。
-# ここで同じ名前を定義すると後勝ちで黙って上書きされるので、ターゲットは上の 5 つ
+# ここで同じ名前を定義すると後勝ちで黙って上書きされるので、ターゲットは上の 7 つ
 # （と内部用の release-auth / release-args）だけにし、変数には RELEASE_ を付けて
 # 名前の衝突を避ける。
 
@@ -112,7 +115,7 @@ RELEASE_ENTITLEMENT_VALUES ?= \
 # make upload は YES のアーカイブを TestFlight の社内テスト専用（testFlightInternalTestingOnly）で送る。社内テスト専用の
 # ビルドは、審査にも外部テストにも出せない（Apple が受け付けない）。
 #
-# YES を渡すのは release.yml の mode=testflight だけ。main へのマージ（push）や mode=submit / upload / export は
+# YES を渡すのは release.yml の mode=testflight だけ。版のタグの push や mode=submit / upload / export は
 # NO（既定）のままにする。取り違えても App Store へ出すビルドに診断画面が入らないように、archive・export-ipa・upload は
 # アーカイブの中身（下の RELEASE_INTERNAL_MARKER）が INTERNAL_BUILD と合うかを確かめ、合わなければ止まる。
 # xcodebuild には常に SAIFULOG_INTERNAL_BUILD=$(INTERNAL_BUILD) を渡す（手元の Secrets.xcconfig などで YES に
@@ -216,16 +219,24 @@ RELEASE_SCREENSHOT_DEMO_CHECK = \
 # 3 つとも揃っているときだけ API キーの認証フラグを付ける。
 RELEASE_AUTH = $(if $(and $(ASC_API_KEY_ID),$(ASC_API_ISSUER_ID),$(ASC_API_KEY_PATH)),-authenticationKeyPath "$(ASC_API_KEY_PATH)" -authenticationKeyID "$(ASC_API_KEY_ID)" -authenticationKeyIssuerID "$(ASC_API_ISSUER_ID)")
 
-.PHONY: version check-version archive export-ipa upload release-auth release-args
+.PHONY: version check-version check-tag tag archive export-ipa upload release-auth release-args
 
-# バージョンの読み方は scripts/check-version.sh の 1 か所に寄せている。
+# 版の読み方・タグの打ち方・ビルド番号の付け方は、どのリポジトリでも同じ scripts/version.sh の 1 か所に寄せている。
 # CI（build / release / tag-release）もこれを呼ぶので、書式を変えても片方だけ
 # 読めなくなることがない。
 version:
-	@./scripts/check-version.sh --print
+	@./scripts/version.sh show
 
 check-version:
-	@./scripts/check-version.sh
+	@./scripts/version.sh files
+
+# リリースのタグ。見るのは手元のブランチではなく origin/main の先頭なので、develop にいるまま打てる。
+# release.yml も同じスクリプト（verify）を最初に通す。
+check-tag:
+	@./scripts/version.sh check
+
+tag:
+	@./scripts/version.sh tag $(if $(filter 1 YES yes,$(YES)),--yes)
 
 # 3 つのうち一部だけが入っていると、上の $(and) で認証フラグがまるごと落ち、
 # xcodebuild は Xcode のアカウントを探しにいって原因の分かりにくいエラーになる。先に止める。
@@ -295,12 +306,12 @@ archive: release-args check-version release-auth generate
 	@# $$(CURRENT_PROJECT_VERSION) を参照していないと、BUILD_NUMBER を渡しても番号が変わらず、
 	@# アップロードの段階で「同じビルド番号がある」と弾かれる。ここで先に止める。
 	@# アイコンも同じ理由で見る。AppIcon が空でもビルドとアーカイブは通ってしまい、
-	@# App Store Connect がアップロードを弾いて初めて分かる（main へマージした後になる）。
+	@# App Store Connect がアップロードを弾いて初めて分かる（版のタグを打った後になる）。
 	@# AppIcon に画像があれば actool がアプリの Info.plist に CFBundleIcons を足すので、その有無で確かめる。
 	@plist="$(RELEASE_ARCHIVE)/Info.plist"; \
 	ver=$$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleShortVersionString" "$$plist" 2>/dev/null); \
 	build=$$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleVersion" "$$plist" 2>/dev/null); \
-	want=$$(./scripts/check-version.sh --print); \
+	want=$$(./scripts/version.sh show); \
 	if [ -z "$$ver" ] || [ -z "$$build" ]; then \
 		echo "error: アーカイブにアプリが入っていません（$$plist に ApplicationProperties が無い）。アプリのターゲットの SKIP_INSTALL が NO か確かめてください。"; \
 		exit 1; \
